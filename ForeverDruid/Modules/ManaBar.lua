@@ -9,11 +9,14 @@
 --   * the powershift marker uses the form's mana cost and maximum mana, both of which are readable.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("manabar", {})
 
-local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+local MANA = Enum.PowerType.Mana
 local SHAPESHIFTED = { cat = true, bear = true }
 local FORM_SPELL = { cat = { "catForm" }, bear = { "direBearForm", "bearForm" } }
 local BASE_COLOR = { 0.10, 0.40, 1.00 }
@@ -21,41 +24,22 @@ local BASE_COLOR = { 0.10, 0.40, 1.00 }
 M.TEXT_MODES = { "value", "percent", "both", "none" }
 
 local function BuildCurves()
-	local curveUtil = C_CurveUtil
-	if not curveUtil then
-		return
-	end
-	local linear = Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear
-	if curveUtil.CreateCurve then
-		local ok, curve = pcall(curveUtil.CreateCurve)
-		if ok and curve then
-			if linear and curve.SetType then
-				curve:SetType(linear)
-			end
-			curve:AddPoint(0.0, 0)
-			curve:AddPoint(1.0, 100)
-			M.percentCurve = curve
-		end
-	end
-	if curveUtil.CreateColorCurve and CreateColor then
-		local ok, curve = pcall(curveUtil.CreateColorCurve)
-		if ok and curve then
-			if linear and curve.SetType then
-				curve:SetType(linear)
-			end
-			curve:AddPoint(0.00, CreateColor(0.85, 0.15, 0.15))
-			curve:AddPoint(0.25, CreateColor(0.95, 0.55, 0.10))
-			curve:AddPoint(0.50, CreateColor(BASE_COLOR[1], BASE_COLOR[2], BASE_COLOR[3]))
-			curve:AddPoint(1.00, CreateColor(BASE_COLOR[1], BASE_COLOR[2], BASE_COLOR[3]))
-			M.colorCurve = curve
-		end
+	M.percentCurve = ns.Curve(0, 0, 1, 100)
+	local ok, curve = pcall(C_CurveUtil.CreateColorCurve)
+	if ok and curve then
+		curve:SetType(Enum.LuaCurveType.Linear)
+		curve:AddPoint(0.00, CreateColor(0.85, 0.15, 0.15))
+		curve:AddPoint(0.25, CreateColor(0.95, 0.55, 0.10))
+		curve:AddPoint(0.50, CreateColor(BASE_COLOR[1], BASE_COLOR[2], BASE_COLOR[3]))
+		curve:AddPoint(1.00, CreateColor(BASE_COLOR[1], BASE_COLOR[2], BASE_COLOR[3]))
+		M.colorCurve = curve
 	end
 end
 
 -- Mana percentage evaluated through a curve. Returns ok, result; the result is usually secret, so
 -- callers branch on `ok` only and never compare or test the result itself.
 local function PercentThrough(curve)
-	if not (curve and UnitPowerPercent) then
+	if not curve then
 		return false
 	end
 	return pcall(UnitPowerPercent, "player", MANA, false, curve)
@@ -88,12 +72,7 @@ end
 -- The player frame's own power bar (energy or rage in a form), or nil if another addon replaced
 -- the frame. Only read, to anchor under it.
 local function PlayerPowerBar()
-	local ok, bar = pcall(function()
-		if PlayerFrame_GetManaBar then
-			return PlayerFrame_GetManaBar()
-		end
-		return PlayerFrameManaBar
-	end)
+	local ok, bar = pcall(PlayerFrame_GetManaBar)
 	if ok and type(bar) == "table" and bar.GetObjectType then
 		return bar
 	end
@@ -149,10 +128,10 @@ function M:SetFrameArt(withSlot)
 			parts.plain:SetShown(not withSlot)
 		end
 		parts.withSlot:SetShown(withSlot and not inVehicle)
-		if parts.glow and parts.glow.SetAtlas then
+		if parts.glow then
 			parts.glow:SetAtlas(withSlot and ART.glowWithSlot or ART.glow, true)
 		end
-		if parts.powerMask and parts.powerMask.SetAtlas then
+		if parts.powerMask then
 			parts.powerMask:SetAtlas(withSlot and ART.powerMaskWithSlot or ART.powerMask, true)
 		end
 	end)
@@ -179,20 +158,16 @@ function M:Init()
 		end
 	end)
 	-- Rounded ends for the blended look; only added to the fill while blending.
-	local mask = holder.CreateMaskTexture and holder:CreateMaskTexture()
-	if mask then
-		mask:SetAtlas(ART.barMask, true)
-		mask:SetPoint("TOPLEFT", holder, "TOPLEFT", -2, 3)
-	end
+	local mask = holder:CreateMaskTexture()
+	mask:SetAtlas(ART.barMask, true)
+	mask:SetPoint("TOPLEFT", holder, "TOPLEFT", -2, 3)
 	self.attached.mask = mask
 	-- Blizzard redraws the frame art when you leave a vehicle or the frame resets; put ours back.
-	if hooksecurefunc and PlayerFrame_ToPlayerArt then
-		hooksecurefunc("PlayerFrame_ToPlayerArt", function()
-			if self.enabled and self.artOn then
-				self:SetFrameArt(true)
-			end
-		end)
-	end
+	hooksecurefunc("PlayerFrame_ToPlayerArt", function()
+		if self.enabled and self.artOn then
+			self:SetFrameArt(true)
+		end
+	end)
 
 	ns.OnUnit("UNIT_POWER_FREQUENT", "player", function(_, _, powerType)
 		if self.enabled and powerType == "MANA" then
@@ -225,10 +200,21 @@ function M:ShouldShowAttached()
 	return cfg.attach and (SHAPESHIFTED[ns.form] or ns.db.unlocked) and PlayerPowerBar() ~= nil
 end
 
--- Fraction of maximum mana one shift into the current form costs, or nil.
-function M.ShiftCostFraction(form)
+-- Fraction of maximum mana one shift into a form costs, or nil. The mana bar's marker and the
+-- Powershift pips ask on every power change, so the answer is kept until something that could
+-- change it happens: maximum mana, the spellbook, talents or the form. "Unknown" is never kept.
+local costFraction = {}
+local function ForgetShiftCost()
+	wipe(costFraction)
+end
+ns.OnUnit("UNIT_MAXPOWER", "player", ForgetShiftCost)
+ns.On("TRAIT_CONFIG_UPDATED", ForgetShiftCost)
+ns.Listen("FD_SPELLS_CHANGED", ForgetShiftCost)
+ns.Listen("FD_FORM_CHANGED", ForgetShiftCost)
+
+local function ReadShiftCostFraction(form)
 	local keys = FORM_SPELL[form]
-	if not (keys and C_Spell and C_Spell.GetSpellPowerCost) then
+	if not keys then
 		return nil
 	end
 	local maximum = ns.SafeReadable(UnitPowerMax, "player", MANA)
@@ -252,6 +238,15 @@ function M.ShiftCostFraction(form)
 	return nil
 end
 
+function M.ShiftCostFraction(form)
+	local fraction = costFraction[form]
+	if fraction == nil then
+		fraction = ReadShiftCostFraction(form)
+		costFraction[form] = fraction
+	end
+	return fraction
+end
+
 function M:UpdateMarker(view)
 	local cfg = ns.ModuleConfig("manabar")
 	local fraction = cfg.shiftMarker and M.ShiftCostFraction(ns.form)
@@ -266,6 +261,10 @@ function M:UpdateMarker(view)
 	end
 end
 
+local function SetBarColor(bar, color)
+	bar:SetStatusBarColor(color:GetRGB())
+end
+
 function M:UpdateColor(view)
 	local cfg = ns.ModuleConfig("manabar")
 	if cfg.colorByLevel then
@@ -273,10 +272,7 @@ function M:UpdateColor(view)
 		-- The color object itself is a plain table whose r/g/b may be secret; only a secret
 		-- object (or a failed call) forces the fallback color.
 		if ok and not ns.IsSecret(color) and type(color) == "table" and color.GetRGB then
-			local applied = pcall(function()
-				view.bar:SetStatusBarColor(color:GetRGB())
-			end)
-			if applied then
+			if pcall(SetBarColor, view.bar, color) then
 				return
 			end
 		end
@@ -307,12 +303,14 @@ function M:UpdateText(view)
 	end
 end
 
-local function UpdateView(self, view)
-	view.bar:SetMinMaxValues(0, UnitPowerMax("player", MANA))
+-- maxChanged: also set the bar's range (on a refresh; UNIT_MAXPOWER refreshes).
+local function UpdateView(self, view, maxChanged)
+	if maxChanged then
+		view.bar:SetMinMaxValues(0, UnitPowerMax("player", MANA))
+	end
 	-- Smooth: the client eases the bar toward the new value (works with the secret value).
-	local smooth = ns.ModuleConfig("manabar").smooth and Enum and Enum.StatusBarInterpolation
-	if smooth then
-		view.bar:SetValue(UnitPower("player", MANA), smooth.ExponentialEaseOut)
+	if ns.ModuleConfig("manabar").smooth then
+		view.bar:SetValue(UnitPower("player", MANA), Enum.StatusBarInterpolation.ExponentialEaseOut)
 	else
 		view.bar:SetValue(UnitPower("player", MANA))
 	end
@@ -321,10 +319,11 @@ local function UpdateView(self, view)
 end
 
 function M:Update()
-	for _, view in ipairs({ self.hud, self.attached }) do
-		if view.bar:IsShown() then
-			UpdateView(self, view)
-		end
+	if self.hud.bar:IsShown() then
+		UpdateView(self, self.hud)
+	end
+	if self.attached.bar:IsShown() then
+		UpdateView(self, self.attached)
 	end
 end
 
@@ -340,13 +339,13 @@ function M:PlaceAttached()
 	end
 	local parts = cfg.attachBlend and FrameParts()
 	holder:ClearAllPoints()
-	local fill = view.bar.GetStatusBarTexture and view.bar:GetStatusBarTexture()
+	local fill = view.bar:GetStatusBarTexture()
 	if parts and self:SetFrameArt(true) then
 		holder:SetPoint("TOPLEFT", parts.main, "TOPLEFT", SLOT.x, SLOT.y + (cfg.attachOffset or 0))
 		holder:SetSize(SLOT.width, SLOT.height)
 		view.bar:SetStatusBarTexture(ART.bar)
-		fill = view.bar.GetStatusBarTexture and view.bar:GetStatusBarTexture()
-		if view.mask and fill and fill.AddMaskTexture and not view.masked then
+		fill = view.bar:GetStatusBarTexture()
+		if fill and not view.masked then
 			fill:AddMaskTexture(view.mask)
 			view.masked = true
 		end
@@ -357,7 +356,7 @@ function M:PlaceAttached()
 		holder:SetHeight(cfg.attachHeight or 9)
 		if view.blended then
 			view.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-			if view.mask and fill and fill.RemoveMaskTexture and view.masked then
+			if fill and view.masked then
 				fill:RemoveMaskTexture(view.mask)
 			end
 			view.masked, view.blended = false, false
@@ -384,7 +383,7 @@ function M:Refresh()
 	self.attached.bar:SetShown(attach)
 	for _, view in ipairs({ self.hud, self.attached }) do
 		if view.bar:IsShown() then
-			UpdateView(self, view)
+			UpdateView(self, view, true)
 			self:UpdateMarker(view)
 		end
 	end

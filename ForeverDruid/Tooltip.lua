@@ -10,6 +10,9 @@
 -- unit stats, and then the raw stat is shown instead (Agility +6 rather than its crit).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = {}
@@ -61,7 +64,7 @@ end
 
 -- Raw stats of an item link, or nil if it has none we can read.
 function M.Stats(link)
-	if not (link and C_Item and C_Item.GetItemStats) then
+	if not link then
 		return nil
 	end
 	local ok, stats = pcall(C_Item.GetItemStats, link)
@@ -103,7 +106,7 @@ end
 -- "dodge from N Agility" call). nil when hidden or you have no Agility.
 local function DodgePerAgility()
 	local fromAgi = Num(ns.SafeReadable(GetDodgeChanceFromAttribute))
-	if not (fromAgi and UnitStat) then
+	if not fromAgi then
 		return nil
 	end
 	local ok, _, effective = pcall(UnitStat, "player", STAT_AGI)
@@ -228,9 +231,6 @@ local TWIN = { [11] = 12, [13] = 14 }
 -- it isn't equippable, the slot is empty, or you're hovering something you're wearing.
 local function EquippedLinks(link)
 	local found = {}
-	if not (C_Item and C_Item.GetItemInfoInstant and GetInventoryItemLink) then
-		return found
-	end
 	local ok, _, _, _, equipLoc = pcall(C_Item.GetItemInfoInstant, link)
 	local slot = ok and SLOT_FOR[equipLoc]
 	if not slot then
@@ -356,7 +356,7 @@ end
 
 local function OnItem(tooltip)
 	-- The main and linked-item tooltips only, not the side-by-side comparison ones.
-	if not (ns.isDruid and tooltip and tooltip.GetItem) or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
+	if not (tooltip and tooltip.GetItem) or (tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip) then
 		return
 	end
 	local ok, _, link = pcall(tooltip.GetItem, tooltip)
@@ -375,12 +375,10 @@ end
 M.OnItem = OnItem
 
 ns.Listen("FD_LOGIN", function()
-	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
-		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
-			local ok, err = pcall(OnItem, tooltip)
-			if not ok then
-				ns.ReportError(err)
-			end
-		end)
-	end
+	TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip)
+		local ok, err = pcall(OnItem, tooltip)
+		if not ok then
+			ns.ReportError(err)
+		end
+	end)
 end)

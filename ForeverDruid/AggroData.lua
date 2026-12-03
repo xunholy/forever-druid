@@ -15,6 +15,9 @@
 -- The log lives in ForeverDruidProbe.aggro alongside the probe snapshots, and never leaves the PC.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 local A = {}
 ns.aggro = A
@@ -104,8 +107,16 @@ A.ACTION_GRACE = 2
 
 local lastAction = -math.huge
 
+-- Checked once, then handed back as long as the saved table is still the same one: the nameplate
+-- tick counts a reading per plate, five times a second.
+local checkedLog
+
 function A.Log()
-	ForeverDruidProbe = type(ForeverDruidProbe) == "table" and ForeverDruidProbe or {}
+	local probe = ForeverDruidProbe
+	if checkedLog and type(probe) == "table" and probe.aggro == checkedLog then
+		return checkedLog
+	end
+	ForeverDruidProbe = type(probe) == "table" and probe or {}
 	local log = ForeverDruidProbe.aggro
 	if type(log) ~= "table" then
 		log = {}
@@ -115,6 +126,7 @@ function A.Log()
 	log.secret = type(log.secret) == "table" and log.secret or {}
 	log.readings = type(log.readings) == "table" and log.readings or { ranged = 0, noRange = 0, noRangeInCombat = 0 }
 	log.counts = type(log.counts) == "table" and log.counts or {}
+	checkedLog = log
 	return log
 end
 
@@ -450,16 +462,24 @@ function A.UnitKey(unit)
 	return nil
 end
 
+local function secret(field, v)
+	if ns.IsSecret(v) then
+		A.CountSecret(field)
+		return true
+	end
+	return false
+end
+
+-- How long a plate's Soothe reading is reused. The nameplate tick reads every plate five times a
+-- second and the lookup is one call per Soothe rank, so it isn't repeated on every pass.
+A.AURA_RECHECK = 1
+
 -- Reads one unit. Returns info for a hostile NPC worth a marker, or nil, reason.
 -- Every value is checked for secrecy before Lua compares it.
-function A.ReadUnit(unit, cfg)
-	local function secret(field, v)
-		if ns.IsSecret(v) then
-			A.CountSecret(field)
-			return true
-		end
-		return false
-	end
+-- memo: optional table kept by the caller for as long as the unit token names the same mob. It
+-- holds what doesn't change from one reading to the next (the mob's identity, its Soothe reading
+-- for AURA_RECHECK seconds) and the info table itself, which is then reused, not rebuilt.
+function A.ReadUnit(unit, cfg, memo)
 	local exists = UnitExists(unit)
 	if secret("exists", exists) or not exists then
 		return nil, "gone"
@@ -504,24 +524,43 @@ function A.ReadUnit(unit, cfg)
 	if secret("level", level) or secret("playerLevel", playerLevel) then
 		return nil, "secret"
 	end
-	local key = A.UnitKey(unit)
-	local modifier = A.AuraModifier(unit)
+	local key, modifier
+	if memo then
+		key = memo.key
+		if key == nil then
+			key = A.UnitKey(unit) -- nil while the client hides it: asked again next time
+			memo.key = key
+		end
+		local now = GetTime()
+		if memo.modifierAt == nil or now - memo.modifierAt >= A.AURA_RECHECK then
+			memo.modifier, memo.modifierAt = A.AuraModifier(unit), now
+		end
+		modifier = memo.modifier
+	else
+		key, modifier = A.UnitKey(unit), A.AuraModifier(unit)
+	end
 	local base, source = A.BaseFor(key)
 	local radius, lowerBound = A.EstimateRadius(level, playerLevel, base, modifier)
 	if not radius then
 		return nil, "nolevel"
 	end
-	return {
-		level = level,
-		playerLevel = playerLevel,
-		radius = radius,
-		lowerBound = lowerBound,
-		neutral = neutral,
-		inCombat = inCombat and true or false,
-		key = key,
-		auraModifier = modifier,
-		source = source, -- "mob", "you" or "default"
-	}
+	local info = memo and memo.info
+	if not info then
+		info = {}
+		if memo then
+			memo.info = info
+		end
+	end
+	info.level = level
+	info.playerLevel = playerLevel
+	info.radius = radius
+	info.lowerBound = lowerBound
+	info.neutral = neutral
+	info.inCombat = inCombat and true or false
+	info.key = key
+	info.auraModifier = modifier
+	info.source = source -- "mob", "you" or "default"
+	return info
 end
 
 -- Range bracket from LibRangeCheck-3.0: minRange, maxRange, or nil without a reading.

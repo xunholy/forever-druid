@@ -48,6 +48,13 @@ local function login(W)
 	W.Advance(1)
 end
 
+-- Ticks the macros that used to be on by default (every macro is opt-in), for tests about them.
+local function tickOriginal(ns)
+	for _, key in ipairs(ns.macros.ONCE_DEFAULT) do
+		ns.db.macros.enabled[key] = true
+	end
+end
+
 local function labels(list)
 	local set = {}
 	for _, r in ipairs(list) do
@@ -59,7 +66,7 @@ end
 -- The suites share the helpers above through their environment. Anything else they read or set is
 -- a real global, exactly as when this was one file: the addon and the stub live in _G.
 local env = setmetatable({ out = out, check = check, section = section, noErrors = noErrors, fresh = fresh,
-	login = login, labels = labels }, {
+	login = login, labels = labels, tickOriginal = tickOriginal }, {
 	__index = _G,
 	__newindex = function(_, key, value)
 		_G[key] = value

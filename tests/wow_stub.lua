@@ -83,6 +83,11 @@ GetLocale = function()
 	return W.locale or "enUS"
 end
 date = os.date
+-- Constants from the Forever interface source (MacroConstantsDocumentation, SoundKitConstants,
+-- SecureTemplates).
+Constants = { MacroConsts = { MAX_ACCOUNT_MACROS = 120, MAX_CHARACTER_MACROS = 30 } }
+SOUNDKIT = { RAID_WARNING = 8959, ALARM_CLOCK_WARNING_3 = 12889 }
+ATTRIBUTE_NOOP = ""
 WOW_PROJECT_CAMELOT = 18
 WOW_PROJECT_ID = 18
 GetBuildInfo = function()
@@ -1326,6 +1331,7 @@ function GetActionText(slot)
 	local a = W.actions[slot]
 	return a and a.kind == "macro" and a.name or nil
 end
+C_ActionBar.GetActionText = GetActionText
 function GetCursorInfo()
 	return W.cursorItem and W.cursorItem.kind or nil
 end
@@ -1423,6 +1429,13 @@ C_UnitAuras = {
 			end
 		end
 		return out
+	end,
+	-- Player procs aren't modelled by instance: the client has nothing to say about an unknown ID.
+	GetAuraDataByAuraInstanceID = function(_, id)
+		if W.IsSecret(id) then
+			error("secret argument")
+		end
+		return nil
 	end,
 	GetAuraApplicationDisplayCount = function(_, id, minCount)
 		if W.IsSecret(id) then

@@ -8,11 +8,14 @@
 -- cost energy or rage instead. The row keeps its space while shown so the column never jumps.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("fsr", {})
 
-local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+local MANA = Enum.PowerType.Mana
 local DURATION = 5
 
 M.stats = { casts = 0, manaCasts = 0, secretIDs = 0 }
@@ -104,7 +107,9 @@ function M:Init()
 	bar:Hide()
 	self.bar = bar
 
-	self.anchor:SetScript("OnUpdate", function()
+	-- On the bar, not the row: a hidden bar gets no OnUpdate, so nothing runs per frame outside
+	-- the five seconds after a cast.
+	bar:SetScript("OnUpdate", function()
 		self:UpdateBar()
 	end)
 

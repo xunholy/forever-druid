@@ -9,11 +9,14 @@
 -- entirely, that row just shows the name; the probe counts it.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("party", {})
 
-local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+local MANA = Enum.PowerType.Mana
 local UNITS = { "player", "party1", "party2", "party3", "party4" }
 local HEALER_CLASSES = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
 local MAX_HOTS = 4
@@ -24,22 +27,8 @@ local rows = {}
 local lowManaCurve
 
 local function BuildCurve()
-	if lowManaCurve or not (C_CurveUtil and C_CurveUtil.CreateCurve) then
-		return lowManaCurve
-	end
-	local ok, curve = pcall(C_CurveUtil.CreateCurve)
-	if ok and curve then
-		local linear = Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear
-		if linear and curve.SetType then
-			curve:SetType(linear)
-		end
-		-- Fully visible under 25% mana, fading out by 40%.
-		curve:AddPoint(0.0, 1)
-		curve:AddPoint(0.25, 1)
-		curve:AddPoint(0.40, 0)
-		curve:AddPoint(1.0, 0)
-		lowManaCurve = curve
-	end
+	-- Fully visible under 25% mana, fading out by 40%.
+	lowManaCurve = lowManaCurve or ns.Curve(0, 1, 0.25, 1, 0.40, 0, 1, 0)
 	return lowManaCurve
 end
 
@@ -54,12 +43,40 @@ local function Units()
 	return list
 end
 
--- Your HoTs on a unit (AuraData tables, fields possibly secret), capped at MAX_HOTS.
-function M.HotsOn(unit)
-	local out = {}
-	if not (C_UnitAuras and C_UnitAuras.GetUnitAuras) then
-		return out
+-- Localized names of the HoTs, built on first use and again when the spellbook changes.
+local hotNames
+local function HotNames()
+	if not hotNames then
+		hotNames = {}
+		for _, key in ipairs(HOT_KEYS) do
+			local name = ns.SpellName(key)
+			if name then
+				hotNames[name] = true
+			end
+		end
 	end
+	return hotNames
+end
+ns.Listen("FD_SPELLS_CHANGED", function()
+	hotNames = nil
+end)
+
+-- The party panel and the heal frames both redraw several times a second and both want the same
+-- list, so one answer per unit is kept until that unit's auras change (or HOT_RECHECK seconds pass,
+-- for changes that reach us without an event, such as a member going out of range).
+local HOT_RECHECK = 1
+local hotCache, hotCachedAt = {}, {}
+for _, unit in ipairs(UNITS) do
+	ns.OnUnit("UNIT_AURA", unit, function()
+		hotCache[unit] = nil
+	end)
+end
+ns.On("GROUP_ROSTER_UPDATE", function()
+	wipe(hotCache) -- party1 may now be someone else
+end)
+
+local function ReadHots(unit)
+	local out = {}
 	M.stats.queries = M.stats.queries + 1
 	-- Ask for all of your buffs, then keep the HoTs: Mark of the Wild and Thorns would otherwise
 	-- crowd them out of a short list.
@@ -68,13 +85,7 @@ function M.HotsOn(unit)
 		M.stats.failures = M.stats.failures + 1
 		return out
 	end
-	local hotNames = {}
-	for _, key in ipairs(HOT_KEYS) do
-		local name = ns.SpellName(key)
-		if name then
-			hotNames[name] = true
-		end
-	end
+	local names = HotNames()
 	for _, aura in ipairs(list) do
 		if #out >= MAX_HOTS then
 			break
@@ -87,7 +98,7 @@ function M.HotsOn(unit)
 				-- Can't tell what it is in combat: show it rather than hide a HoT.
 				M.stats.secretEntries = M.stats.secretEntries + 1
 				out[#out + 1] = aura
-			elseif name and hotNames[name] then
+			elseif name and names[name] then
 				out[#out + 1] = aura
 			end
 		end
@@ -95,8 +106,29 @@ function M.HotsOn(unit)
 	return out
 end
 
+-- Your HoTs on a unit (AuraData tables, fields possibly secret), capped at MAX_HOTS. The list is
+-- shared: read it, don't change it.
+function M.HotsOn(unit)
+	local now = GetTime()
+	local list = hotCache[unit]
+	if not list or now - hotCachedAt[unit] >= HOT_RECHECK then
+		list = ReadHots(unit)
+		hotCache[unit], hotCachedAt[unit] = list, now
+	end
+	return list
+end
+
+-- Draws one HoT on an icon. Texture and timer take the (possibly secret) fields as they are.
+local function DrawHot(icon, aura)
+	icon.icon:SetTexture(aura.icon)
+	icon.cooldown:SetCooldownFromExpirationTime(aura.expirationTime, aura.duration)
+end
+function M.ApplyHot(icon, aura)
+	return (pcall(DrawHot, icon, aura))
+end
+
 local function AssignedRole(unit)
-	local role = UnitGroupRolesAssigned and ns.SafeReadable(UnitGroupRolesAssigned, unit)
+	local role = ns.SafeReadable(UnitGroupRolesAssigned, unit)
 	return type(role) == "string" and role or "NONE"
 end
 
@@ -142,6 +174,7 @@ local function RowFor(index)
 	row.innervate = ns.CreateIcon(row, cfg.size)
 	row.innervate.icon:SetTexture(ns.SpellIcon(29166))
 	row.innervate:Hide()
+	row.fdIndex = index
 	rows[index] = row
 	return row
 end
@@ -155,6 +188,10 @@ end
 
 -- Sizes and positions every part of a row, so the size slider applies to rows already made.
 local function LayoutRow(row, size)
+	if row.fdSize == size then
+		return
+	end
+	row.fdSize = size
 	row:SetSize(RowWidth(size), size)
 	for i, icon in ipairs(row.hots) do
 		icon:SetSize(size, size)
@@ -167,6 +204,8 @@ local function LayoutRow(row, size)
 		hint:ClearAllPoints()
 		hint:SetPoint("LEFT", row, "LEFT", hintX, 0)
 	end
+	row:ClearAllPoints()
+	row:SetPoint("TOPLEFT", M.anchor, "TOPLEFT", 0, -(row.fdIndex - 1) * (size + 4))
 end
 
 function M:ShouldShow()
@@ -174,7 +213,7 @@ function M:ShouldShow()
 		return true
 	end
 	local cfg = ns.ModuleConfig("party")
-	if not (IsInGroup and ns.SafeReadable(IsInGroup)) then
+	if not ns.SafeReadable(IsInGroup) then
 		return false
 	end
 	return not cfg.healerOnly or ns.role == "healer"
@@ -211,9 +250,7 @@ function M:Refresh()
 	end
 	for i, unit in ipairs(units) do
 		local row = RowFor(i)
-		LayoutRow(row, cfg.size)
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", self.anchor, "TOPLEFT", 0, -(i - 1) * (cfg.size + 4))
+		LayoutRow(row, cfg.size) -- sizes and places it; nothing to do unless the size changed
 		if ns.Previewing() then
 			FillSample(row, i)
 		else
@@ -222,11 +259,7 @@ function M:Refresh()
 			for k = 1, MAX_HOTS do
 				local icon, aura = row.hots[k], hots[k]
 				if aura then
-					local ok = pcall(function()
-						icon.icon:SetTexture(aura.icon)
-						icon.cooldown:SetCooldownFromExpirationTime(aura.expirationTime, aura.duration)
-					end)
-					icon:SetShown(ok)
+					icon:SetShown(M.ApplyHot(icon, aura))
 				else
 					icon:Hide()
 				end
@@ -235,7 +268,7 @@ function M:Refresh()
 			-- You can't Rebirth yourself.
 			row.rebirth:SetShown(cfg.rebirthHint and rebirthKnown and dead and unit ~= "player" or false)
 			local hintInnervate = cfg.innervateHint and innervateKnown and not dead and IsHealer(unit, groupHasRoles)
-				and curve and UnitPowerPercent
+				and curve
 			if hintInnervate then
 				local ok, alpha = pcall(UnitPowerPercent, unit, MANA, false, curve)
 				if ok then
@@ -261,13 +294,14 @@ function M:Init()
 	local cfg = ns.ModuleConfig("party")
 	-- Anchored by its top edge so it grows downwards as people join instead of shifting.
 	self.anchor = ns.CreateAnchor("party", RowWidth(cfg.size), cfg.size, { "TOP", "CENTER", -320, 80 }, L["Party"], { fade = true })
+	local function Refresh()
+		if self.enabled then
+			self:Refresh()
+		end
+	end
 	local function Queue()
 		if self.enabled then
-			ns.Debounce("party", 0.1, function()
-				if self.enabled then
-					self:Refresh()
-				end
-			end)
+			ns.Debounce("party", 0.1, Refresh)
 		end
 	end
 	for _, unit in ipairs(UNITS) do
@@ -276,8 +310,13 @@ function M:Init()
 	ns.On("GROUP_ROSTER_UPDATE", Queue)
 	ns.Listen("FD_ROLE_CHANGED", Queue)
 	ns.Listen("FD_LOCK_CHANGED", Queue)
-	-- Mana, deaths and expiring HoTs don't all raise events we can use; refresh twice a second.
-	C_Timer.NewTicker(0.5, Queue)
+	-- Mana, deaths and expiring HoTs don't all raise events we can use; refresh twice a second
+	-- while the panel is up. Solo it's hidden, and joining a group raises GROUP_ROSTER_UPDATE.
+	C_Timer.NewTicker(0.5, function()
+		if self.enabled and self.anchor:IsVisible() then
+			Refresh()
+		end
+	end)
 end
 
 function M:Enable()

@@ -9,6 +9,9 @@
 -- Plater, never touch the plate's fields, and aren't part of the HUD (they stay up while mounted).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local A = ns.aggro
 
 local TICK = 0.2
@@ -20,7 +23,9 @@ local module = ns.RegisterModule("aggroradius", {})
 
 local markers = setmetatable({}, { __mode = "k" }) -- nameplate frame -> marker
 local unitMarker = {} -- "nameplate3" -> the marker on that unit's plate
-local state = {} -- "nameplate3" -> last reading
+local state = {} -- "nameplate3" -> last reading (one table per token, rewritten in place)
+local memo = {} -- "nameplate3" -> what A.ReadUnit keeps between readings of the same mob
+local drawn = 0 -- bumped when a setting changes, so every marker is drawn again
 local ticker
 local lastSound = -math.huge
 
@@ -66,7 +71,7 @@ local function MarkerFor(unit)
 	if m then
 		return m
 	end
-	local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit(unit)
+	local plate = C_NamePlate.GetNamePlateForUnit(unit)
 	if not plate then
 		return nil
 	end
@@ -91,7 +96,10 @@ local STEALTH_ALPHA = 0.4
 local function Show(m, cls, text, faded)
 	local c = A.colors[cls] or A.colors.unknown
 	m.dot:SetVertexColor(c[1], c[2], c[3])
-	m.text:SetText(text)
+	if m.shownText ~= text then
+		m.text:SetText(text)
+		m.shownText = text
+	end
 	m.text:SetTextColor(c[1], c[2], c[3])
 	m:SetAlpha(faded and STEALTH_ALPHA or 1)
 	m.state = cls
@@ -100,12 +108,17 @@ end
 
 -- Threat is worth showing in a group, where someone else can take or lose the mob.
 local function ThreatWanted(cfg)
-	return cfg.threat and (cfg.threatSolo or (IsInGroup and IsInGroup()) or false)
+	return cfg.threat and (cfg.threatSolo or IsInGroup()) or false
 end
 
 function module.UpdateUnit(unit, now, playerInCombat, stealthed)
 	local cfg = Config()
-	local info = A.ReadUnit(unit, cfg)
+	local unitMemo = memo[unit]
+	if not unitMemo then
+		unitMemo = {}
+		memo[unit] = unitMemo
+	end
+	local info = A.ReadUnit(unit, cfg, unitMemo)
 	local prev = state[unit]
 
 	if info and info.inCombat then
@@ -117,10 +130,16 @@ function module.UpdateUnit(unit, now, playerInCombat, stealthed)
 				A.Learn(rec)
 			end
 		end
-		state[unit] = { inCombat = true }
+		if prev then
+			wipe(prev)
+		else
+			prev = {}
+			state[unit] = prev
+		end
+		prev.inCombat = true
 		local color, text
 		if ThreatWanted(cfg) then
-			color, text = A.Threat(unit, ns.GetForm() == "bear")
+			color, text = A.Threat(unit, ns.form == "bear")
 		end
 		local m = color and MarkerFor(unit)
 		if m then
@@ -141,7 +160,13 @@ function module.UpdateUnit(unit, now, playerInCombat, stealthed)
 	A.CountReading(minRange ~= nil, playerInCombat)
 	local cls = A.Classify(info.radius, minRange, maxRange, cfg.margin)
 	local m = MarkerFor(unit)
-	if m then
+	-- Most passes change nothing: the same mob at the same range bracket. Only build the label and
+	-- touch the marker when something it shows has changed (or it was hidden, or a setting changed).
+	local same = prev and not prev.inCombat and prev.drawn == drawn and prev.marker == m
+		and prev.state == cls and prev.radius == info.radius and prev.lowerBound == info.lowerBound
+		and prev.source == info.source and prev.minRange == minRange and prev.maxRange == maxRange
+		and prev.stealthed == stealthed
+	if m and not (same and m:IsShown() and not m.threat) then
 		-- While you Prowl, mobs notice you much later than this radius: fade the marker to say so.
 		Show(m, cls, A.Label(info, minRange, maxRange, cfg), stealthed)
 		m.threat = nil
@@ -150,22 +175,27 @@ function module.UpdateUnit(unit, now, playerInCombat, stealthed)
 	if cfg.sound and not playerInCombat and not stealthed and prev and now - lastSound >= SOUND_THROTTLE then
 		local was = A.SEVERITY[prev.state or "unknown"]
 		if A.SEVERITY[cls] >= A.SEVERITY.edge and was < A.SEVERITY.edge then
-			PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959)
+			PlaySound(SOUNDKIT.RAID_WARNING)
 			lastSound = now
 		end
 	end
 
-	state[unit] = {
-		inCombat = false,
-		radius = info.radius,
-		lowerBound = info.lowerBound,
-		auraModifier = info.auraModifier,
-		source = info.source,
-		minRange = minRange,
-		maxRange = maxRange,
-		state = cls,
-		playerInCombat = playerInCombat,
-	}
+	if not prev then
+		prev = {}
+		state[unit] = prev
+	end
+	prev.inCombat = false
+	prev.radius = info.radius
+	prev.lowerBound = info.lowerBound
+	prev.auraModifier = info.auraModifier
+	prev.source = info.source
+	prev.minRange = minRange
+	prev.maxRange = maxRange
+	prev.state = cls
+	prev.playerInCombat = playerInCombat
+	prev.stealthed = stealthed
+	prev.marker = m
+	prev.drawn = drawn
 end
 
 function module.Tick()
@@ -227,6 +257,7 @@ function module:Refresh()
 	for _, m in pairs(markers) do
 		m:SetScale(scale)
 	end
+	drawn = drawn + 1 -- the label or margin setting may have changed
 	module.Tick()
 end
 
@@ -236,6 +267,7 @@ ns.On("NAME_PLATE_UNIT_ADDED", function(_, unit)
 	end
 	unitMarker[unit] = nil -- the token may now belong to a different plate
 	state[unit] = nil
+	memo[unit] = nil -- and to a different mob
 	if module.enabled and MarkerFor(unit) then
 		module.UpdateUnit(unit, GetTime(), PlayerInCombat(), ns.SafeReadable(IsStealthed) and true or false)
 	end
@@ -246,6 +278,14 @@ ns.On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
 		HideUnit(unit)
 		unitMarker[unit] = nil
 		state[unit] = nil
+		memo[unit] = nil
+	end
+end)
+
+-- You may have just Soothed something: read the plates' Soothe auras again on the next pass.
+ns.OnUnit("UNIT_SPELLCAST_SUCCEEDED", "player", function()
+	for _, unitMemo in pairs(memo) do
+		unitMemo.modifierAt = nil
 	end
 end)
 

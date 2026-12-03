@@ -7,6 +7,9 @@
 -- stack text), so the timers keep running in combat even when the values are secret.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("targetauras", {})
@@ -35,9 +38,6 @@ end
 -- Returns a list of AuraData tables (contents may be secret), capped at `max`.
 function M.Collect(max)
 	local out = {}
-	if not (C_UnitAuras and C_UnitAuras.GetUnitAuras) then
-		return out
-	end
 	for _, filter in ipairs(M.Filters()) do
 		M.stats.queries = M.stats.queries + 1
 		local ok, list = pcall(C_UnitAuras.GetUnitAuras, "target", filter, max)
@@ -107,7 +107,7 @@ function M.MissingDebuffs(auras, role)
 	local missing = {}
 	local faerieNames = { ns.SpellName("faerieFire"), ns.SpellName("faerieFireFeral") }
 	-- A warrior's Demoralizing Shout does Demoralizing Roar's job.
-	local shout = C_Spell and C_Spell.GetSpellName and ns.SafeReadable(C_Spell.GetSpellName, 1160)
+	local shout = ns.SafeReadable(C_Spell.GetSpellName, 1160)
 	for _, key in ipairs(M.WantedDebuffs(role)) do
 		local found = present[ns.SpellName(key)]
 		if key == "demoralizingRoar" and type(shout) == "string" and present[shout] then
@@ -125,9 +125,6 @@ function M.MissingDebuffs(auras, role)
 end
 
 local function AllDebuffs()
-	if not (C_UnitAuras and C_UnitAuras.GetUnitAuras) then
-		return nil
-	end
 	local ok, list = pcall(C_UnitAuras.GetUnitAuras, "target", "HARMFUL", 40)
 	if not ok or ns.IsSecret(list) or type(list) ~= "table" then
 		return nil
@@ -153,40 +150,39 @@ local function BleedCurve(threshold)
 	if bleedCurve and bleedCurveFor == threshold then
 		return bleedCurve
 	end
-	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then
-		return nil
-	end
-	local ok, curve = pcall(C_CurveUtil.CreateCurve)
-	if not ok or not curve then
-		return nil
-	end
-	local linear = Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear
-	if linear and curve.SetType then
-		curve:SetType(linear)
-	end
 	-- Fully shown at or under the threshold, gone a few percent above it.
-	curve:AddPoint(0, 1)
-	curve:AddPoint(threshold, 1)
-	curve:AddPoint(math.min(threshold + 0.03, 1), 0)
-	curve:AddPoint(1, 0)
-	bleedCurve, bleedCurveFor = curve, threshold
+	local curve = ns.Curve(0, 1, threshold, 1, math.min(threshold + 0.03, 1), 0, 1, 0)
+	if curve then
+		bleedCurve, bleedCurveFor = curve, threshold
+	end
 	return curve
 end
 
 -- Is one of your damaging bleeds or DoTs among your effects on the target? When the client hides
 -- the names, Cat Form and Balance count any effect of yours (nearly all of theirs are damaging).
-function M.HasMyDot(auras)
-	local names = {}
-	for _, key in ipairs(DOT_SPELLS) do
-		local name = ns.SpellName(key)
-		if name then
-			names[name] = true
+local dotNames -- localized names, built on first use and again when the spellbook changes
+local function DotNames()
+	if not dotNames then
+		dotNames = {}
+		for _, key in ipairs(DOT_SPELLS) do
+			local name = ns.SpellName(key)
+			if name then
+				dotNames[name] = true
+			end
+		end
+		local pounce = ns.SpellName("pounceBleed")
+		if pounce then
+			dotNames[pounce] = true
 		end
 	end
-	local pounce = ns.SpellName("pounceBleed")
-	if pounce then
-		names[pounce] = true
-	end
+	return dotNames
+end
+ns.Listen("FD_SPELLS_CHANGED", function()
+	dotNames = nil
+end)
+
+function M.HasMyDot(auras)
+	local names = DotNames()
 	for _, aura in ipairs(auras) do
 		local name = not ns.IsSecret(aura) and type(aura) == "table" and aura.name
 		if not name or ns.IsSecret(name) then
@@ -204,7 +200,7 @@ end
 local function StackText(aura)
 	-- Prefer the client's formatter (handles secret counts) when the instance ID is usable.
 	local id = aura.auraInstanceID
-	if not ns.IsSecret(id) and id and C_UnitAuras.GetAuraApplicationDisplayCount then
+	if not ns.IsSecret(id) and id then
 		local ok, text = pcall(C_UnitAuras.GetAuraApplicationDisplayCount, "target", id, 2)
 		if ok then
 			return text
@@ -254,13 +250,14 @@ function M:Init()
 	local cfg = ns.ModuleConfig("targetauras")
 	self.anchor = ns.CreateAnchor("targetauras", cfg.size, cfg.size, { "CENTER", "CENTER", 0, -140 }, L["My effects on target"], { fade = true })
 
+	local function Refresh()
+		if self.enabled then
+			self:Refresh()
+		end
+	end
 	local function Queue()
 		if self.enabled then
-			ns.Debounce("targetauras", 0.05, function()
-				if self.enabled then
-					self:Refresh()
-				end
-			end)
+			ns.Debounce("targetauras", 0.05, Refresh)
 		end
 	end
 	ns.OnUnit("UNIT_AURA", "target", Queue)
@@ -287,8 +284,13 @@ function M:Init()
 	self.cue = cue
 	ns.On("PLAYER_TARGET_CHANGED", Queue)
 	ns.Listen("FD_LOCK_CHANGED", Queue)
-	-- Auras can drop without an event reaching us (target out of range); re-check now and then.
-	C_Timer.NewTicker(1, Queue)
+	-- Auras can drop without an event reaching us (target out of range); re-check now and then,
+	-- while there is a target. Losing or changing it raises PLAYER_TARGET_CHANGED.
+	C_Timer.NewTicker(1, function()
+		if ns.SafeReadable(UnitExists, "target") then
+			Queue()
+		end
+	end)
 end
 
 function M:Refresh()
@@ -298,12 +300,15 @@ function M:Refresh()
 	local friendly = not previewing and ns.SafeReadable(UnitCanAttack, "player", "target") == false
 	local size, spacing = cfg.size, cfg.spacing
 	local count = #list
-	self.anchor:SetSize(math.max(size, count * size + math.max(count - 1, 0) * spacing), size)
 	local shown = 0
 	for i, aura in ipairs(list) do
 		local frame = IconFor(i, self.anchor, size)
-		frame:ClearAllPoints()
-		frame:SetPoint("LEFT", self.anchor, "LEFT", (i - 1) * (size + spacing), 0)
+		local x = (i - 1) * (size + spacing)
+		if frame.fdX ~= x then -- the row redraws on every aura change; a slot only moves with the settings
+			frame.fdX = x
+			frame:ClearAllPoints()
+			frame:SetPoint("LEFT", self.anchor, "LEFT", x, 0)
+		end
 		local ok = pcall(ApplyAura, frame, aura, friendly)
 		frame:SetShown(ok)
 		if ok then
@@ -361,7 +366,7 @@ function M:UpdateBleedCue()
 		cue:Show()
 		return
 	end
-	if not (cfg.letItBleed and self.hasMyDot and UnitHealthPercent)
+	if not (cfg.letItBleed and self.hasMyDot)
 		or ns.SafeReadable(UnitCanAttack, "player", "target") ~= true then
 		cue:Hide()
 		return

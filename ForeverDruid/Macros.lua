@@ -10,6 +10,9 @@
 -- login); a macro is only removed when you untick it or turn macro management off.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 local M = ns.macros
 local BY_KEY, FormIndex, S = M.BY_KEY, M.FormIndex, M.SpellName
@@ -20,8 +23,21 @@ local MAX_ACTION_SLOTS = 180
 -- State
 ---------------------------------------------------------------------------
 
+-- Macros used to be on unless unticked. They're opt-in now, so a profile that already had the
+-- macros switched on gets the old set ticked once: updating never deletes macros off your bars.
 local function Config()
-	return ns.db.macros
+	local cfg = ns.db.macros
+	if not cfg.optIn then
+		cfg.optIn = true
+		if cfg.manage then
+			for _, key in ipairs(M.ONCE_DEFAULT) do
+				if cfg.enabled[key] == nil then
+					cfg.enabled[key] = true
+				end
+			end
+		end
+	end
+	return cfg
 end
 
 -- Bodies ForeverDruid last wrote. Character macros: global.macroBodies[charKey][key] = body.
@@ -78,14 +94,18 @@ local function SlotsFree(place)
 	return MAX_CHARACTER_MACROS - (tonumber(character) or 0)
 end
 
--- Ticked in the settings: your choice if you made one, otherwise the macro's default.
+-- Ticked in the settings. Nothing is until you tick it.
 function M.IsTicked(key)
-	local choice = Config().enabled[key]
-	if choice ~= nil then
-		return choice and true or false
+	return Config().enabled[key] == true
+end
+
+function M.AnyTicked()
+	for _, def in ipairs(M.LIST) do
+		if M.IsTicked(def.key) then
+			return true
+		end
 	end
-	local def = BY_KEY[key]
-	return not (def and def.default == false)
+	return false
 end
 
 function M.IsWanted(key)
@@ -114,12 +134,23 @@ local function Body(def)
 		return nil
 	end
 	local ok, body = pcall(def.body)
-	if ok and type(body) == "string" and #body <= 255 then
+	if ok and type(body) == "string" and #body <= M.MAX_BODY then
 		return body
 	end
 	return nil
 end
 M.Body = Body
+
+-- Everything it needs is there, but the text is over the game's limit (long spell names in this
+-- language), so it can't be created. The settings page says so instead of "not created yet".
+local function TooLong(def)
+	if not M.HasSpells(def) or (def.ready and not def.ready()) then
+		return false
+	end
+	local ok, body = pcall(def.body)
+	return ok and type(body) == "string" and #body > M.MAX_BODY
+end
+M.TooLong = TooLong
 
 -- The game stores macro text with its own line endings and a trailing line break, so compare
 -- text with those ignored. A strict == made every FD macro look "edited by you" once it had been
@@ -176,6 +207,9 @@ function M.Status(key)
 	if index then
 		return "ready"
 	end
+	if TooLong(def) then
+		return "long"
+	end
 	if M.HasSpells(def) and (not def.ready or def.ready()) and GetNumMacros and SlotsFree(M.Place(key)) <= 0 then
 		return "full"
 	end
@@ -226,10 +260,7 @@ end
 -- Action bar slots holding a macro by this name.
 local function ButtonsWith(name)
 	local slots = {}
-	local textOf = (C_ActionBar and C_ActionBar.GetActionText) or GetActionText
-	if not (GetActionInfo and textOf) then
-		return slots
-	end
+	local textOf = C_ActionBar.GetActionText
 	for slot = 1, MAX_ACTION_SLOTS do
 		local kind = ns.SafeReadable(GetActionInfo, slot)
 		if kind == "macro" and ns.SafeReadable(textOf, slot) == name then
@@ -272,9 +303,6 @@ end
 -- Brings the FD macros in line with the settings. Out of combat only (the client refuses macro
 -- changes in combat); asked for in combat, it runs as the fight ends.
 function M.Sync()
-	if not (ns.isDruid and CreateMacro and EditMacro and DeleteMacro and GetMacroInfo and GetNumMacros) then
-		return false -- profiles are shared across characters; druid macros stay on druids
-	end
 	if InCombatLockdown() then
 		pending = true
 		return false
@@ -346,7 +374,7 @@ function M.Sync()
 end
 
 local function Queue()
-	if ns.isDruid and ns.db and ns.db.macros.manage then
+	if ns.db and ns.db.macros.manage then
 		ns.Debounce("macros", 1, M.Sync)
 	end
 end
@@ -475,7 +503,7 @@ local RESHIFT_ON_STATE = [[
 ]]
 
 function M.SetupReshift()
-	if InCombatLockdown() or not ns.isDruid then
+	if InCombatLockdown() then
 		return false
 	end
 	local cat, bear = FormIndex("cat"), FormIndex("bear")
@@ -505,20 +533,16 @@ function M.SetupReshift()
 		states[#states + 1] = ("[form:%d] cat"):format(cat)
 	end
 	states[#states + 1] = "none"
-	if RegisterStateDriver then
-		RegisterStateDriver(reshift, "form", table.concat(states, "; "))
-	end
+	RegisterStateDriver(reshift, "form", table.concat(states, "; "))
 	return true
 end
 
 local function QueueReshift()
-	if ns.isDruid then
-		ns.Debounce("reshift", 1, function()
-			if not M.SetupReshift() then
-				reshiftPending = true
-			end
-		end)
-	end
+	ns.Debounce("reshift", 1, function()
+		if not M.SetupReshift() then
+			reshiftPending = true
+		end
+	end)
 end
 
 ns.Listen("FD_SPELLS_CHANGED", QueueReshift)
@@ -545,11 +569,7 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function()
 end)
 -- Learning a form can renumber your stance bar; the form-numbered macros follow it.
 ns.On("UPDATE_SHAPESHIFT_FORMS", Queue)
-ns.Listen("FD_LOGIN", function()
-	if ns.isDruid then
-		Queue()
-	end
-end)
+ns.Listen("FD_LOGIN", Queue)
 ns.On("PLAYER_REGEN_ENABLED", function()
 	if pending then
 		ns.Debounce("macros", 0.5, M.Sync)

@@ -13,11 +13,44 @@ ForeverDruid = ns -- for /dump and debugging
 
 local L = ns.L
 
+---------------------------------------------------------------------------
+-- Forever and druids only
+---------------------------------------------------------------------------
+
+-- Forever Druid is written against one client (WoW Forever) and one class. Anywhere else nothing
+-- loads: every file after this one returns on its first line, so no frames, events or timers
+-- exist. Only the names the client calls from outside (key bindings, the addon compartment, /fd)
+-- stay defined, so pressing a bound key on another character does nothing instead of erroring.
+-- A class the client can't name yet counts as "maybe a druid"; PLAYER_LOGIN checks again.
+local function PlayerClass()
+	local _, classFile = UnitClass("player")
+	return classFile
+end
+local classAtLoad = PlayerClass()
+ns.supported = WOW_PROJECT_ID == WOW_PROJECT_CAMELOT and (classAtLoad == nil or classAtLoad == "DRUID")
+
+if not ns.supported then
+	local function Quiet() end
+	local function Explain()
+		print("|cffff7d0aForever Druid|r: " .. L["only runs on a druid on WoW Forever; nothing is loaded on this character."])
+	end
+	ForeverDruid_ToggleUnlock, ForeverDruid_OpenQuickMenu, ForeverDruid_OpenOptions = Quiet, Quiet, Quiet
+	ForeverDruid_OnAddonCompartmentClick = Explain
+	ForeverDruid_OnAddonCompartmentEnter, ForeverDruid_OnAddonCompartmentLeave = Quiet, Quiet
+	BINDING_HEADER_FOREVERDRUID = "Forever Druid"
+	BINDING_NAME_FOREVERDRUID_UNLOCK = L["Unlock / lock the HUD"]
+	BINDING_NAME_FOREVERDRUID_MENU = L["Quick settings menu"]
+	BINDING_NAME_FOREVERDRUID_OPTIONS = L["All settings"]
+	SLASH_FOREVERDRUID1, SLASH_FOREVERDRUID2 = "/fd", "/foreverdruid"
+	SlashCmdList.FOREVERDRUID = Explain
+	return
+end
+
 ns.name = ADDON
 -- The name players see. The folder, saved variables and frame names stay "ForeverDruid": renaming
 -- them would lose everyone's settings and macros.
 ns.DISPLAY_NAME = "Forever Druid"
-ns.VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version")) or "dev"
+ns.VERSION = C_AddOns.GetAddOnMetadata(ADDON, "Version") or "dev"
 ns.modules = {}
 ns.moduleOrder = {}
 ns.anchors = {}
@@ -45,14 +78,11 @@ end
 -- Secret values
 ---------------------------------------------------------------------------
 
-local issecretvalue = _G.issecretvalue
+local issecretvalue = issecretvalue
 
 -- True when v is a secret value. Safe on any input.
 function ns.IsSecret(v)
-	if issecretvalue then
-		return issecretvalue(v) and true or false
-	end
-	return false
+	return issecretvalue(v) and true or false
 end
 
 -- Returns v only when Lua may operate on it; nil for secrets.
@@ -86,14 +116,27 @@ end
 
 -- Calls fn safely; returns the first result only when the call worked and the result is readable.
 function ns.SafeReadable(fn, ...)
-	if not fn then
-		return nil
-	end
 	local ok, result = pcall(fn, ...)
 	if not ok then
 		return nil
 	end
 	return ns.Readable(result)
+end
+
+-- A linear curve through the given x, y pairs. The client evaluates a hidden percentage against
+-- it (UnitPowerPercent, UnitHealthPercent) and hands back a still-hidden result that a widget can
+-- take, which is how every "show this below X%" feature works. nil if the client won't make one.
+function ns.Curve(...)
+	local ok, curve = pcall(C_CurveUtil.CreateCurve)
+	if not ok or not curve then
+		return nil
+	end
+	curve:SetType(Enum.LuaCurveType.Linear)
+	for i = 1, select("#", ...), 2 do
+		local x, y = select(i, ...)
+		curve:AddPoint(x, y)
+	end
+	return curve
 end
 
 ---------------------------------------------------------------------------
@@ -312,9 +355,7 @@ local function DeepCopy(value)
 end
 
 local function CharacterKey()
-	local name = UnitName and UnitName("player") or "?"
-	local realm = GetRealmName and GetRealmName() or "?"
-	return (name or "?") .. " - " .. (realm or "?")
+	return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
 end
 
 function ns.ModuleConfig(key)
@@ -525,9 +566,7 @@ function ns.CreateAnchor(key, width, height, defaultPoint, label, options)
 		if not InCombatLockdown() then
 			self:EnableKeyboard(false)
 		end
-		if GameTooltip then
-			GameTooltip:Hide()
-		end
+		GameTooltip:Hide()
 	end)
 	-- Right-click while unlocked: this piece's own menu (settings, hide, column, reset).
 	anchor:SetScript("OnMouseUp", function(self, button)
@@ -541,7 +580,7 @@ function ns.CreateAnchor(key, width, height, defaultPoint, label, options)
 		end
 		-- Pass the key on unless it's an arrow we used, even if nudging fails.
 		self:SetPropagateKeyboardInput(true)
-		local ok, handled = pcall(ns.Nudge, self, pressed, IsShiftKeyDown and IsShiftKeyDown())
+		local ok, handled = pcall(ns.Nudge, self, pressed, IsShiftKeyDown())
 		if ok and handled then
 			self:SetPropagateKeyboardInput(false)
 		end
@@ -720,7 +759,7 @@ function ns.BeginDrag(anchor)
 		anchor:StartMoving()
 		return anchor
 	end
-	if IsShiftKeyDown and IsShiftKeyDown() then
+	if IsShiftKeyDown() then
 		-- Start moving first so the piece keeps its place on screen as it leaves the column.
 		anchor:StartMoving()
 		anchor.fdStackedOn, anchor.fdStackGap = nil, nil
@@ -887,9 +926,6 @@ function ns.SetModuleEnabled(key, enabled)
 		return false
 	end
 	ns.db.modules[key].enabled = enabled and true or false
-	if not ns.isDruid then
-		return true
-	end
 	if enabled then
 		if not module.initialized then
 			module.initialized = true
@@ -936,9 +972,7 @@ function ForeverDruid_OnAddonCompartmentEnter(_, frame)
 end
 
 function ForeverDruid_OnAddonCompartmentLeave()
-	if GameTooltip then
-		GameTooltip:Hide()
-	end
+	GameTooltip:Hide()
 end
 
 ---------------------------------------------------------------------------
@@ -954,13 +988,10 @@ ns.On("ADDON_LOADED", function(_, name)
 end)
 
 ns.On("PLAYER_LOGIN", function()
-	local _, classFile = UnitClass("player")
-	ns.isDruid = classFile == "DRUID"
-	ns.Fire("FD_LOGIN")
-	if not ns.isDruid then
-		-- Keep /fd probe available on other classes; the druid modules stay off.
-		return
+	if PlayerClass() ~= "DRUID" then
+		return -- the class wasn't known when the files loaded, and it isn't a druid: start nothing
 	end
+	ns.Fire("FD_LOGIN")
 	for _, key in ipairs(ns.moduleOrder) do
 		if ns.db.modules[key] and ns.db.modules[key].enabled then
 			ns.SetModuleEnabled(key, true)

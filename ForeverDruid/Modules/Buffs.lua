@@ -7,6 +7,9 @@
 -- answer for an aura in combat, the icon keeps its last readable state, dimmed, and the probe counts it.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("buffs", {})
@@ -28,8 +31,18 @@ local icons = {}
 M.stats = { lookups = 0, restricted = 0, shown = 0 }
 M.active = {}
 
+local candidateIDs = {} -- key -> list; only the spellbook changes it
+ns.Listen("FD_SPELLS_CHANGED", function()
+	wipe(candidateIDs)
+end)
+
 local function CandidateIDs(entry)
-	local ids = {}
+	local ids = candidateIDs[entry.key]
+	if ids then
+		return ids
+	end
+	ids = {}
+	candidateIDs[entry.key] = ids
 	if not entry.aura then
 		local known = ns.KnownSpell(entry.key)
 		if known then
@@ -119,13 +132,14 @@ function M:Init()
 	local cfg = ns.ModuleConfig("buffs")
 	self.anchor = ns.CreateAnchor("buffs", cfg.size, cfg.size, { "CENTER", "CENTER", 0, -262 }, L["Buffs & procs"], { fade = true })
 
+	local function Refresh()
+		if self.enabled then
+			self:Refresh()
+		end
+	end
 	local function Queue()
 		if self.enabled then
-			ns.Debounce("buffs", 0.05, function()
-				if self.enabled then
-					self:Refresh()
-				end
-			end)
+			ns.Debounce("buffs", 0.05, Refresh)
 		end
 	end
 	ns.OnUnit("UNIT_AURA", "player", Queue)
@@ -143,8 +157,12 @@ function M:Refresh()
 	self.anchor:SetSize(math.max(size, count * size + math.max(count - 1, 0) * spacing), size)
 	for i, item in ipairs(list) do
 		local frame = IconFor(i, self.anchor, size)
-		frame:ClearAllPoints()
-		frame:SetPoint("LEFT", self.anchor, "LEFT", (i - 1) * (size + spacing), 0)
+		local x = (i - 1) * (size + spacing)
+		if frame.fdX ~= x then -- the row redraws on every aura change; a slot only moves with the settings
+			frame.fdX = x
+			frame:ClearAllPoints()
+			frame:SetPoint("LEFT", self.anchor, "LEFT", x, 0)
+		end
 		local ok = pcall(ApplyAura, frame, item.aura)
 		frame:SetAlpha(item.stale and 0.5 or 1)
 		frame:SetShown(ok)

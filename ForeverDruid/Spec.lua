@@ -4,6 +4,9 @@
 -- "balance", "healer" (Restoration), "feral" (Feral tree while in caster form), or "caster" (no points).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 local FORM_KEYS = {
 	{ "cat", "catForm" },
@@ -33,21 +36,18 @@ end
 
 -- Current form key, "caster" when not shapeshifted, or "other" for an unrecognised form.
 function ns.GetForm()
-	local index = GetShapeshiftForm and GetShapeshiftForm()
+	local index = GetShapeshiftForm()
 	if ns.IsSecret(index) or not index or index == 0 then
 		return "caster"
 	end
-	if GetShapeshiftFormInfo then
-		local _, _, _, spellID = GetShapeshiftFormInfo(index)
-		return FormFromSpell(spellID) or "other"
-	end
-	return "other"
+	local _, _, _, spellID = GetShapeshiftFormInfo(index)
+	return FormFromSpell(spellID) or "other"
 end
 
 -- List of shapeshift bar entries, for the probe.
 function ns.ShapeshiftForms()
 	local forms = {}
-	local count = GetNumShapeshiftForms and GetNumShapeshiftForms()
+	local count = GetNumShapeshiftForms()
 	if ns.IsSecret(count) or not count then
 		return forms
 	end
@@ -83,23 +83,15 @@ end
 
 local function ActiveConfigID()
 	local spec = C_SpecializationInfo
-	if spec and spec.GetCombatConfigIDForSpecGroup and spec.GetActiveSpecGroup then
-		local ok, configID = pcall(spec.GetCombatConfigIDForSpecGroup, spec.GetActiveSpecGroup())
-		if ok and configID then
-			return configID
-		end
+	local ok, configID = pcall(spec.GetCombatConfigIDForSpecGroup, spec.GetActiveSpecGroup())
+	if ok and configID then
+		return configID
 	end
-	if C_ClassTalents and C_ClassTalents.GetActiveConfigID then
-		return C_ClassTalents.GetActiveConfigID()
-	end
-	return nil
+	return C_ClassTalents.GetActiveConfigID()
 end
 
 -- Returns { {key=, name=, spent=}, ... } or nil when the client exposes no tree data.
 function ns.GetTalentTrees()
-	if not (C_Traits and C_Traits.GetConfigInfo and C_Traits.GetGroupDisplayInfoByTreeID) then
-		return nil
-	end
 	local ok, result = pcall(function()
 		local configID = ActiveConfigID()
 		if not configID then
@@ -115,7 +107,7 @@ function ns.GetTalentTrees()
 		for i, display in ipairs(displays) do
 			groupIDs[i] = display.groupID
 		end
-		local currency = C_Traits.GetGroupCurrencyInfo and C_Traits.GetGroupCurrencyInfo(configID, groupIDs) or {}
+		local currency = C_Traits.GetGroupCurrencyInfo(configID, groupIDs) or {}
 		local trees = {}
 		for i, display in ipairs(displays) do
 			local spent = 0
@@ -160,9 +152,6 @@ end
 
 -- Unspent talent points from the class tree's currency, or nil if the client won't say.
 function ns.UnspentTalentPoints()
-	if not (C_Traits and C_Traits.GetTreeCurrencyInfo and C_Traits.GetConfigInfo) then
-		return nil
-	end
 	local ok, unspent = pcall(function()
 		local configID = ActiveConfigID()
 		local config = configID and C_Traits.GetConfigInfo(configID)

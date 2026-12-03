@@ -3,6 +3,9 @@
 -- The trainer and quest reminders appear in the Reminders row (out of combat).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = {}
@@ -52,14 +55,14 @@ end
 -- sells only when your rank isn't one it knows (never a substitute for a known one).
 function M.Restock()
 	local bought = {}
-	if not (ns.isDruid and ns.db.restock.enabled and GetMerchantNumItems and BuyMerchantItem) or InCombatLockdown() then
+	if not ns.db.restock.enabled or InCombatLockdown() then
 		return bought
 	end
 	for _, want in ipairs(M.WantedReagents()) do
 		local index, itemID = MerchantIndexFor(want.item and { want.item } or want.fallback)
 		local have = itemID and ns.modules.reminders.CountItems({ itemID }) or 0
 		local missing = (want.target or 0) - have
-		local info = index and C_MerchantFrame and C_MerchantFrame.GetItemInfo and C_MerchantFrame.GetItemInfo(index)
+		local info = index and C_MerchantFrame.GetItemInfo(index)
 		if info and missing > 0 and info.isPurchasable ~= false and not info.hasExtendedCost then
 			local stack = math.max(info.stackCount or 1, 1)
 			local each = (info.price or 0) / stack
@@ -97,7 +100,7 @@ end
 ns.On("MERCHANT_SHOW", function()
 	-- Let the merchant's list fill in first; a slow list gets one more try.
 	local function Try(retry)
-		if GetMerchantNumItems and GetMerchantNumItems() == 0 and retry then
+		if GetMerchantNumItems() == 0 and retry then
 			C_Timer.After(1, function()
 				Try(false)
 			end)
@@ -168,18 +171,16 @@ function M.ClearTrainer()
 end
 
 ns.On("PLAYER_LEVEL_UP", function(_, level)
-	if ns.isDruid then
-		M.NoteLevel(tonumber(level))
-		ns.Fire("FD_REMINDERS_CHANGED")
-	end
+	M.NoteLevel(tonumber(level))
+	ns.Fire("FD_REMINDERS_CHANGED")
 end)
 
 ns.On("TRAINER_SHOW", function()
 	-- Profession trainers don't count.
-	if IsTradeskillTrainer and ns.SafeReadable(IsTradeskillTrainer) then
+	if ns.SafeReadable(IsTradeskillTrainer) then
 		return
 	end
-	if ns.isDruid and TrainerState()[ns.charKey] then
+	if TrainerState()[ns.charKey] then
 		TrainerState()[ns.charKey] = nil
 		ns.Fire("FD_REMINDERS_CHANGED")
 	end

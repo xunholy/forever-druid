@@ -2,25 +2,26 @@
 -- changes, the pips fall back to a number the client formats from the secret value.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("combopoints", {})
 
-local COMBO = (Enum and Enum.PowerType and Enum.PowerType.ComboPoints) or 4
+local COMBO = Enum.PowerType.ComboPoints
 local MAX_PIPS = 5
 
 local pips = {}
 
 local function ReadComboPoints()
 	local value
-	if GetComboPoints then
-		local ok, result = pcall(GetComboPoints, "player", "target")
-		if ok then
-			value = result
-		end
+	local ok, result = pcall(GetComboPoints, "player", "target")
+	if ok then
+		value = result
 	end
 	if not ns.IsSecret(value) and value == nil then
-		local ok, result = pcall(UnitPower, "player", COMBO)
+		ok, result = pcall(UnitPower, "player", COMBO)
 		if ok then
 			value = result
 		end
@@ -57,12 +58,6 @@ function M:Init()
 		end
 	end
 	ns.On("PLAYER_TARGET_CHANGED", Refresh)
-	-- Older clients raise this instead of UNIT_POWER_FREQUENT; ignored if Forever doesn't have it.
-	ns.On("UNIT_COMBO_POINTS", function()
-		if self.enabled then
-			self:Update()
-		end
-	end)
 	ns.Listen("FD_FORM_CHANGED", Refresh)
 	ns.Listen("FD_LOCK_CHANGED", Refresh)
 end

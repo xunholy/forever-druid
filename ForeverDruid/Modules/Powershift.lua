@@ -8,12 +8,14 @@
 -- shows when both hold (the client multiplies their alphas). The shift's mana cost is readable.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("powershift", {})
 
-local POWER = (Enum and Enum.PowerType) or {}
-local MANA, ENERGY, RAGE = POWER.Mana or 0, POWER.Energy or 3, POWER.Rage or 1
+local MANA, ENERGY, RAGE = Enum.PowerType.Mana, Enum.PowerType.Energy, Enum.PowerType.Rage
 local MAX_PIPS = 5
 
 M.stats = { curveBuilds = 0, cueChecks = 0, noFuror = 0 }
@@ -22,44 +24,15 @@ local pipCurves = {} -- [k] = curve with its step at k shifts' worth of mana
 local manaCurve, lowCurve = nil, {}
 local builtFor -- cost fraction the curves were built for
 
+-- Hidden below `at`, visible from it up (for "mana covers this many shifts").
 local function Step(at)
-	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then
-		return nil
-	end
-	local ok, curve = pcall(C_CurveUtil.CreateCurve)
-	if not ok or not curve then
-		return nil
-	end
-	local linear = Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear
-	if linear and curve.SetType then
-		curve:SetType(linear)
-	end
 	at = math.max(0.002, math.min(at, 1))
-	curve:AddPoint(0, 0)
-	curve:AddPoint(at - 0.001, 0)
-	curve:AddPoint(at, 1)
-	curve:AddPoint(1, 1)
-	return curve
+	return ns.Curve(0, 0, at - 0.001, 0, at, 1, 1, 1)
 end
 
 -- Visible at or below `at` (for "energy is low"), gone just above it.
 local function Below(at)
-	if not (C_CurveUtil and C_CurveUtil.CreateCurve) then
-		return nil
-	end
-	local ok, curve = pcall(C_CurveUtil.CreateCurve)
-	if not ok or not curve then
-		return nil
-	end
-	local linear = Enum and Enum.LuaCurveType and Enum.LuaCurveType.Linear
-	if linear and curve.SetType then
-		curve:SetType(linear)
-	end
-	curve:AddPoint(0, 1)
-	curve:AddPoint(at, 1)
-	curve:AddPoint(math.min(at + 0.02, 1), 0)
-	curve:AddPoint(1, 0)
-	return curve
+	return ns.Curve(0, 1, at, 1, math.min(at + 0.02, 1), 0, 1, 0)
 end
 
 local function BuildCurves(cost)
@@ -142,7 +115,15 @@ function M:Init()
 			end
 		end
 	end
-	ns.OnUnit("UNIT_POWER_FREQUENT", "player", Update)
+	-- Mana drives the pips; mana and energy or rage drive the cue. Combo points don't matter here.
+	ns.OnUnit("UNIT_POWER_FREQUENT", "player", function(_, _, token)
+		if token == "MANA" or token == "ENERGY" or token == "RAGE" then
+			Update()
+		end
+	end)
+	-- The cue only shows in combat.
+	ns.On("PLAYER_REGEN_DISABLED", Update)
+	ns.On("PLAYER_REGEN_ENABLED", Update)
 	ns.OnUnit("UNIT_MAXPOWER", "player", function()
 		builtFor = nil
 		Update()
@@ -159,11 +140,6 @@ function M:Init()
 	ns.Listen("FD_LOCK_CHANGED", function()
 		if self.enabled then
 			self:Refresh()
-		end
-	end)
-	C_Timer.NewTicker(0.2, function() -- tick timing moves without events
-		if self.anchor:IsShown() then
-			Update()
 		end
 	end)
 end
@@ -186,7 +162,7 @@ function M:Update()
 	local cfg = ns.ModuleConfig("powershift")
 	local previewing = ns.Previewing()
 	local formName = ns.form == "bear" and "bear" or "cat"
-	local cost = ns.modules.manabar and ns.modules.manabar.ShiftCostFraction and ns.modules.manabar.ShiftCostFraction(formName)
+	local cost = ns.modules.manabar.ShiftCostFraction(formName)
 
 	-- Pips: one per shift your mana affords.
 	if previewing then
@@ -194,7 +170,7 @@ function M:Update()
 			pip:SetAlpha(i <= 3 and 1 or 0)
 			pip.back:SetShown(true)
 		end
-	elseif cfg.pips and cost and cost > 0 and UnitPowerPercent then
+	elseif cfg.pips and cost and cost > 0 then
 		BuildCurves(cost)
 		for i, pip in ipairs(pips) do
 			local curve = pipCurves[i]
@@ -229,7 +205,7 @@ function M:Update()
 		show = true
 		self.cueOuter:SetAlpha(1)
 		self.cueInner:SetAlpha(1)
-	elseif cfg.cue and kind and cost and ns.InCombat() and UnitPowerPercent then
+	elseif cfg.cue and kind and cost and ns.InCombat() then
 		M.stats.cueChecks = M.stats.cueChecks + 1
 		if not M.HasFuror() then
 			M.stats.noFuror = M.stats.noFuror + 1
@@ -244,12 +220,12 @@ function M:Update()
 			end
 		end
 	end
-	self.cueIcon:SetTexture(ns.SpellIcon(ns.form == "bear" and 5487 or 768))
 	self.cueOuter:SetShown(show)
 end
 
 function M:Refresh()
 	self:Layout()
+	self.cueIcon:SetTexture(ns.SpellIcon(ns.form == "bear" and 5487 or 768))
 	local show = self:ShouldShow() and true or false
 	self.anchor:SetShown(show)
 	if show then

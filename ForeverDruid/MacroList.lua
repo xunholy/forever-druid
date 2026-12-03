@@ -4,13 +4,16 @@
 -- Spell names come from the client, so the macros work in any language.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 local M = {}
 ns.macros = M
 
 local ICON = 134400 -- question mark: with #showtooltip the macro shows its spell's icon
-local MAX_CHARACTER_MACROS = (Constants and Constants.MacroConsts and Constants.MacroConsts.MAX_CHARACTER_MACROS) or 30
-local MAX_ACCOUNT_MACROS = (Constants and Constants.MacroConsts and Constants.MacroConsts.MAX_ACCOUNT_MACROS) or 120
+local MAX_CHARACTER_MACROS = Constants.MacroConsts.MAX_CHARACTER_MACROS
+local MAX_ACCOUNT_MACROS = Constants.MacroConsts.MAX_ACCOUNT_MACROS
 
 local function S(key)
 	return ns.SpellName(key)
@@ -19,12 +22,13 @@ end
 -- Every macro is written so it never depends on your form changing partway through one key
 -- press: on Forever's client a /cancelform doesn't reliably take effect before the next line, so
 -- "/cancelform" then "/cast <form or caster spell>" could leave you in caster form with the spell
--- not cast. Spells that need caster form use CASTER below: drop the form, and stop there if the
+-- not cast. Spells that need caster form use Drop below: drop the form, and stop there if the
 -- game still has you shapeshifted (then the next press casts). That's one press when the client
 -- updates at once, two when it doesn't, and never an error spam or a stray form change.
 
--- Drop your form for a caster spell (never while prowling), and stop if you're still shifted.
-local CASTER = "/cancelform [form,nostealth]\n/stopmacro [form]\n"
+-- The game refuses a macro longer than this, counted in bytes, so long spell names in some
+-- languages (Russian uses two bytes a letter) can push a macro over it.
+local MAX_BODY = 255
 
 -- Your stance-bar number for a form ("cat", "bear"), which depends on which forms you know.
 local function FormIndex(form)
@@ -46,13 +50,13 @@ local CAN_CAST_IN = {
 	none = {},
 }
 
--- Drops only the forms that block this kind of spell (never while prowling), and stops if you're
--- still in one so the cast comes on the next press rather than failing. Before the stance bar has
--- loaded it drops any form, which is never wrong, and the macro is rewritten once it loads.
-local function Drop(kind)
+-- The macro condition for "in a form that blocks this kind of spell", such as "form:1/3"; nil if
+-- none of your forms does. Before the stance bar has loaded it's any form, which is never wrong,
+-- and the macro is rewritten once it loads.
+local function Blocked(kind)
 	local forms = ns.ShapeshiftForms()
 	if #forms == 0 then
-		return CASTER
+		return "form"
 	end
 	local allowed, block = CAN_CAST_IN[kind] or CAN_CAST_IN.none, {}
 	for _, f in ipairs(forms) do
@@ -60,13 +64,36 @@ local function Drop(kind)
 			block[#block + 1] = f.index
 		end
 	end
-	if #block == 0 then
+	return #block > 0 and ("form:" .. table.concat(block, "/")) or nil
+end
+
+-- Drops only the forms that block this kind of spell (never while prowling), and stops if you're
+-- still in one so the cast comes on the next press rather than failing.
+local function Drop(kind)
+	local form = Blocked(kind)
+	if not form then
 		return ""
 	end
-	local list = table.concat(block, "/")
-	return ("/cancelform [form:%s,nostealth]\n/stopmacro [form:%s]\n"):format(list, list)
+	return ("/cancelform [%s,nostealth]\n/stopmacro [%s]\n"):format(form, form)
 end
 M.Drop = Drop
+
+-- The same, but only when the spell has someone to land on: `who` is the target conditions the
+-- cast line uses. For a spell with no fallback target (a resurrection), so that pressing it with
+-- nobody to cast on doesn't cost you Bear Form in the middle of a pull.
+local function DropFor(kind, who)
+	local form = Blocked(kind)
+	if not form then
+		return ""
+	end
+	local drop = who:gsub("%]", "," .. form .. ",nostealth]")
+	return ("/cancelform %s\n/stopmacro [%s]\n"):format(drop, form)
+end
+
+-- The two-spell version of a macro if it fits the game's limit, otherwise the plain one.
+local function Fits(body, shorter)
+	return #body <= MAX_BODY and body or shorter
+end
 
 local function Helpful(spell, kind)
 	return ("#showtooltip %s\n" .. Drop(kind) .. "/cast [@mouseover,help,nodead][help,nodead][@player] %s"):format(spell, spell)
@@ -114,13 +141,10 @@ M.POTIONS, M.HEALTHSTONES = POTIONS, HEALTHSTONES
 
 -- The best one in your bags that you can use (not too high a level); nil if none.
 local function BestCarried(list)
-	if not (C_Item and C_Item.GetItemCount) then
-		return nil
-	end
 	for _, id in ipairs(list) do
 		local count = ns.SafeReadable(C_Item.GetItemCount, id)
 		if type(count) == "number" and count > 0 then
-			local usable = C_Item.IsUsableItem and ns.SafeReadable(C_Item.IsUsableItem, id)
+			local usable = ns.SafeReadable(C_Item.IsUsableItem, id)
 			if usable ~= false then
 				return id
 			end
@@ -145,11 +169,7 @@ end
 
 -- The main-hand weapon in your bags that scores higher than the one you're wielding; nil if none.
 local function BestWeapon(score)
-	if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemLink
-		and C_Item and C_Item.GetItemStats and C_Item.GetItemInfoInstant) then
-		return nil
-	end
-	local worn = GetInventoryItemLink and GetInventoryItemLink("player", 16)
+	local worn = GetInventoryItemLink("player", 16)
 	local best, bestScore = nil, (type(worn) == "string" and score(worn)) or 0
 	for bag = 0, 4 do
 		local slots = ns.SafeReadable(C_Container.GetContainerNumSlots, bag)
@@ -198,9 +218,8 @@ function M.BearWeapon()
 	end)
 end
 
--- key, macro name (16 chars max), spells it needs, body builder, what it does. default = false:
--- off until you tick it (the newer, more specialised ones, so they don't fill your macro slots).
--- ready (optional) says what else it needs, such as an item in your bags.
+-- key, macro name (16 chars max), spells it needs, body builder, what it does. Every one is off
+-- until you tick it. ready (optional) says what else it needs, such as an item in your bags.
 M.LIST = {
 	{ key = "rejuv", name = "FD Rejuvenation", renamedFrom = { "FD Rejuv" }, needs = { "rejuvenation" },
 		desc = "Rejuvenation on your mouseover, your friendly target, or yourself; hold Shift for Swiftmend once you know it. In a form it drops the form first (press again if it needs a second press).", -- luacheck: no max line length
@@ -208,8 +227,8 @@ M.LIST = {
 			if not ns.IsCastable("swiftmend") then
 				return Helpful(S("rejuvenation"), "heal")
 			end
-			return ("#showtooltip\n" .. Drop("heal") .. "/cast [mod:shift,@mouseover,help,nodead][mod:shift,help,nodead][mod:shift,@player] %s; [@mouseover,help,nodead][help,nodead][@player] %s"):format( -- luacheck: no max line length
-				S("swiftmend"), S("rejuvenation"))
+			return Fits(("#showtooltip\n" .. Drop("heal") .. "/cast [mod:shift,@mouseover,help,nodead][mod:shift,help,nodead][mod:shift,@player] %s; [@mouseover,help,nodead][help,nodead][@player] %s"):format( -- luacheck: no max line length
+				S("swiftmend"), S("rejuvenation")), Helpful(S("rejuvenation"), "heal"))
 		end },
 	{ key = "regrowth", name = "FD Regrowth", needs = { "regrowth" },
 		desc = "Regrowth on your mouseover, your friendly target, or yourself, dropping your form first.",
@@ -227,8 +246,8 @@ M.LIST = {
 			if not ns.IsCastable("giftOfTheWild") then
 				return Helpful(S("markOfTheWild"), "buff")
 			end
-			return ("#showtooltip\n" .. Drop("buff") .. "/cast [mod:shift,@mouseover,help,nodead][mod:shift,help,nodead][mod:shift,@player] %s; [@mouseover,help,nodead][help,nodead][@player] %s"):format( -- luacheck: no max line length
-				S("giftOfTheWild"), S("markOfTheWild"))
+			return Fits(("#showtooltip\n" .. Drop("buff") .. "/cast [mod:shift,@mouseover,help,nodead][mod:shift,help,nodead][mod:shift,@player] %s; [@mouseover,help,nodead][help,nodead][@player] %s"):format( -- luacheck: no max line length
+				S("giftOfTheWild"), S("markOfTheWild")), Helpful(S("markOfTheWild"), "buff"))
 		end },
 	{ key = "thorns", name = "FD Thorns", needs = { "thorns" },
 		desc = "Thorns on your mouseover, your friendly target, or yourself.",
@@ -241,16 +260,18 @@ M.LIST = {
 			return Helpful(S("innervate"), "buff")
 		end },
 	{ key = "rebirth", name = "FD Rebirth", needs = { { "rebirth", "revive" } },
-		desc = "Brings back the dead party member under your mouse, or your dead target: Rebirth in combat, Revive (Forever's out-of-combat resurrection) otherwise.", -- luacheck: no max line length
+		desc = "Brings back the dead party member under your mouse, or your dead target: Rebirth in combat, Revive (Forever's out-of-combat resurrection) otherwise. It only drops your form when there's someone dead to cast on.", -- luacheck: no max line length
 		body = function()
 			local rebirth = ns.IsCastable("rebirth") and S("rebirth")
 			local revive = ns.IsCastable("revive") and S("revive")
+			local who = "[@mouseover,help,dead][help,dead]"
+			local drop = DropFor("buff", who)
 			if rebirth and revive then
-				return ("#showtooltip\n" .. Drop("buff") .. "/cast [combat,@mouseover,help,dead][combat,help,dead] %s; [@mouseover,help,dead][help,dead] %s"):format( -- luacheck: no max line length
-					rebirth, revive)
+				return Fits(("#showtooltip\n" .. drop .. "/cast [combat,@mouseover,help,dead][combat,help,dead] %s; %s %s"):format(
+					rebirth, who, revive), ("#showtooltip %s\n" .. drop .. "/cast %s %s"):format(rebirth, who, rebirth))
 			end
 			local spell = rebirth or revive
-			return ("#showtooltip %s\n" .. Drop("buff") .. "/cast [@mouseover,help,dead][help,dead] %s"):format(spell, spell)
+			return ("#showtooltip %s\n" .. drop .. "/cast %s %s"):format(spell, who, spell)
 		end },
 	{ key = "maul", name = "FD Maul", needs = { "maul" },
 		desc = "Maul, making sure you're auto-attacking (Maul only adds to your next swing).",
@@ -299,7 +320,7 @@ M.LIST = {
 			return "/click ForeverDruidReshift"
 		end },
 	{ key = "bearRejuv", name = "FD Bear Rejuv", needs = { { "direBearForm", "bearForm" }, "rejuvenation" },
-		desc = "Bear Form, Rejuvenation on yourself (or your mouseover), back into Bear Form: keep pressing the one key. It waits out the global cooldown before shifting back.", -- luacheck: no max line length
+		desc = "Out of Bear Form, Rejuvenation on yourself (or your mouseover), back into Bear Form, on one key. Stop pressing once you're a bear again: a macro can't see the Rejuvenation on you, so another press starts over and takes you out of Bear Form.", -- luacheck: no max line length
 		body = function()
 			local bear = FormIndex("bear")
 			if not bear then
@@ -364,8 +385,7 @@ M.LIST = {
 				S("naturesSwiftness"), S("naturesSwiftness"), S("healingTouch"))
 		end },
 
-	-- Off until ticked (default = false).
-	{ key = "growl", name = "FD Growl", needs = { { "direBearForm", "bearForm" }, "growl" }, default = false,
+	{ key = "growl", name = "FD Growl", needs = { { "direBearForm", "bearForm" }, "growl" },
 		desc = "Growl on the enemy under your mouse, or your target, without changing target. Out of Bear Form the first press shifts you in.", -- luacheck: no max line length
 		body = function()
 			local bear = Forms("bear")
@@ -377,12 +397,12 @@ M.LIST = {
 			return ("#showtooltip %s\n/cast [noform:%s] !%s\n/cast [form:%s,@mouseover,harm,nodead][form:%s] %s"):format(
 				S("growl"), bear, S(ns.BearFormKey()), bear, bear, S("growl"))
 		end },
-	{ key = "lacerate", name = "FD Maul Lacerate", needs = { { "direBearForm", "bearForm" }, "maul", "lacerate" }, default = false,
+	{ key = "lacerate", name = "FD Maul Lacerate", needs = { { "direBearForm", "bearForm" }, "maul", "lacerate" },
 		desc = "Bear attack: queues Maul on your next swing and casts Lacerate in the same press, with auto-attack on. Out of Bear Form it shifts you in first.", -- luacheck: no max line length
 		body = function()
 			return M.MaulWeave("lacerate")
 		end },
-	{ key = "feralCharge", name = "FD Feral Charge", needs = { { "direBearForm", "bearForm" }, "feralCharge" }, default = false,
+	{ key = "feralCharge", name = "FD Feral Charge", needs = { { "direBearForm", "bearForm" }, "feralCharge" },
 		desc = "Feral Charge on the enemy under your mouse, or your target: Forever's version charges in Bear Form and leaps behind the target in Cat Form. From caster or another form the first press shifts you into Bear Form.", -- luacheck: no max line length
 		body = function()
 			local feral, bear = Forms("cat", "bear"), Forms("bear")
@@ -392,7 +412,7 @@ M.LIST = {
 			return ("#showtooltip %s\n/cast [noform:%s] !%s\n/cast [form:%s,@mouseover,harm,nodead][form:%s] %s"):format(
 				S("feralCharge"), feral, S(ns.BearFormKey()), feral, feral, S("feralCharge"))
 		end },
-	{ key = "dash", name = "FD Dash", needs = { "catForm", "dash" }, default = false,
+	{ key = "dash", name = "FD Dash", needs = { "catForm", "dash" },
 		desc = "Dash from any form: shifts you into Cat Form if you're not in it, then Dashes (one press when the game allows, otherwise two). Never breaks Prowl.", -- luacheck: no max line length
 		body = function()
 			local cat = FormIndex("cat")
@@ -402,7 +422,7 @@ M.LIST = {
 			-- Dash is off the global cooldown, so it can follow the shift in the same press.
 			return ("#showtooltip %s\n/cast [noform:%d] !%s\n/cast [form:%d] %s"):format(S("dash"), cat, S("catForm"), cat, S("dash"))
 		end },
-	{ key = "pounce", name = "FD Pounce Opener", needs = { "catForm", "prowl", "pounce", "rake" }, default = false,
+	{ key = "pounce", name = "FD Pounce Opener", needs = { "catForm", "prowl", "pounce", "rake" },
 		desc = "The stun opener: into Cat Form, then Prowl, then Pounce from stealth, then Rake. One key, pressed until the bleeds are up.",
 		body = function()
 			local cat = FormIndex("cat")
@@ -412,22 +432,22 @@ M.LIST = {
 			return ("#showtooltip\n/cast [noform:%d] !%s; [stealth] %s; [nocombat] %s; %s"):format(
 				cat, S("catForm"), S("pounce"), S("prowl"), S("rake"))
 		end },
-	{ key = "moonkin", name = "FD Moonkin Form", needs = { "moonkinForm" }, default = false,
+	{ key = "moonkin", name = "FD Moonkin Form", needs = { "moonkinForm" },
 		desc = "Into Moonkin Form from caster or any other form, in one press. Never takes you out of Moonkin Form.",
 		body = function()
 			return ("#showtooltip %s\n/cast !%s"):format(S("moonkinForm"), S("moonkinForm"))
 		end },
-	{ key = "hurricane", name = "FD Hurricane", needs = { "hurricane" }, default = false,
+	{ key = "hurricane", name = "FD Hurricane", needs = { "hurricane" },
 		desc = "Hurricane straight at your cursor, with no targeting circle. Drops your form first (not Moonkin Form).",
 		body = function()
 			return ("#showtooltip %s\n" .. Drop("balance") .. "/cast [@cursor] %s"):format(S("hurricane"), S("hurricane"))
 		end },
-	{ key = "wildGrowth", name = "FD Wild Growth", needs = { "wildGrowth" }, default = false,
+	{ key = "wildGrowth", name = "FD Wild Growth", needs = { "wildGrowth" },
 		desc = "Wild Growth on your mouseover, your friendly target, or yourself, healing them and their party. Drops your form first (not Tree of Life).",
 		body = function()
 			return Helpful(S("wildGrowth"), "heal")
 		end },
-	{ key = "spiritInnervate", name = "FD Spirit Swap", needs = { "innervate" }, default = false,
+	{ key = "spiritInnervate", name = "FD Spirit Swap", needs = { "innervate" },
 		desc = "Innervate on yourself while holding the highest-Spirit weapon in your bags (Innervate boosts Spirit-based regen). Picks the weapon itself; hold Alt and press again to put your usual weapon back.", -- luacheck: no max line length
 		ready = function()
 			return SpiritWeapon() ~= nil, "a weapon with more Spirit in your bags"
@@ -440,7 +460,7 @@ M.LIST = {
 			return ("#showtooltip %s\n" .. Drop("buff") .. SwapLines(weapon) .. "/cast [nomod:alt,@player] %s"):format(
 				S("innervate"), S("innervate"))
 		end },
-	{ key = "bearPotion", name = "FD Survival", renamedFrom = { "FD Bear Potion" }, default = false,
+	{ key = "bearPotion", name = "FD Survival", renamedFrom = { "FD Bear Potion" },
 		needs = { { "direBearForm", "bearForm" } },
 		desc = "Emergency button while tanking: your best healing potion, and Bear Form if you're not in it, then Frenzied Regeneration once you know it. Potions work in any form on Forever, so you never leave Bear Form. Picks the potion from your bags.", -- luacheck: no max line length
 		ready = function()
@@ -455,7 +475,7 @@ M.LIST = {
 			local after = ns.IsCastable("frenziedRegeneration") and ("; " .. S("frenziedRegeneration")) or ""
 			return ("#showtooltip item:%d\n/use item:%d\n/cast [noform:%s] !%s%s"):format(potion, potion, bear, S(ns.BearFormKey()), after)
 		end },
-	{ key = "bearWall", name = "FD Bear Wall", default = false,
+	{ key = "bearWall", name = "FD Bear Wall",
 		needs = { { "direBearForm", "bearForm" }, "enrage", "frenziedRegeneration" },
 		desc = "Your Bear Form defences on one key: Bear Form if you're not in it, then Enrage with Frenzied Regeneration, then Barkskin once you know it. Bear Form, Frenzied Regeneration and Barkskin each use the global cooldown, so keep pressing: each press casts the next one that's ready. Enrage goes with the heal, which turns its rage into health. Hold Shift in caster form to put Rejuvenation on yourself first; in a form Shift does nothing, so it never costs you the form.", -- luacheck: no max line length
 		body = function()
@@ -471,7 +491,7 @@ M.LIST = {
 			return ("#showtooltip %s\n" .. rejuv .. "/cast [noform:%s] !%s\n/stopmacro [noform:%s]\n/cast %s\n/cast %s%s"):format(
 				S("frenziedRegeneration"), bear, S(ns.BearFormKey()), bear, S("enrage"), S("frenziedRegeneration"), barkskin)
 		end },
-	{ key = "bearEngage", name = "FD Bear Engage", default = false,
+	{ key = "bearEngage", name = "FD Bear Engage",
 		needs = { { "direBearForm", "bearForm" }, "enrage", { "feralCharge", "bash" } },
 		desc = "Open a fight as a bear: Bear Form if you're not in it, then Enrage for rage and Feral Charge from range or Bash up close, on the enemy under your mouse or your target. A macro can't measure distance, so it tries both: Feral Charge only works from 8 to 25 yards and Bash only in melee, so whichever fits your distance is the one that casts.", -- luacheck: no max line length
 		body = function()
@@ -492,7 +512,7 @@ M.LIST = {
 			end
 			return table.concat(lines, "\n")
 		end },
-	{ key = "stonePotion", name = "FD Healthstone", renamedFrom = { "FD Stone Potion" }, needs = {}, default = false,
+	{ key = "stonePotion", name = "FD Healthstone", renamedFrom = { "FD Stone Potion" }, needs = {},
 		desc = "Your best Healthstone, then your best healing potion on the next press (back to the Healthstone when combat ends). Works in any form. Picks both from your bags.", -- luacheck: no max line length
 		ready = function()
 			return (BestCarried(HEALTHSTONES) or BestCarried(POTIONS)) ~= nil, "a Healthstone or healing potion in your bags"
@@ -505,32 +525,32 @@ M.LIST = {
 			local item = stone or potion
 			return item and ("#showtooltip item:%d\n/use item:%d"):format(item, item) or nil
 		end },
-	{ key = "healWrath", name = "FD Heal or Wrath", needs = { "healingTouch", "wrath" }, default = false,
+	{ key = "healWrath", name = "FD Heal or Wrath", needs = { "healingTouch", "wrath" },
 		desc = "One button for levelling: Healing Touch on a friendly mouseover or target, Wrath on an enemy target, Healing Touch on yourself with no target. Drops your form first.", -- luacheck: no max line length
 		body = function()
 			local heal, wrath = S("healingTouch"), S("wrath")
 			return ("#showtooltip\n" .. Drop("none") .. "/cast [@mouseover,help,nodead][help,nodead] %s; [harm,nodead] %s; [@player] %s"):format(
 				heal, wrath, heal)
 		end },
-	{ key = "moonfire", name = "FD Moonfire", needs = { "moonfire" }, default = false,
+	{ key = "moonfire", name = "FD Moonfire", needs = { "moonfire" },
 		desc = "Moonfire on the enemy under your mouse, or your target, so you can dot several mobs without retargeting. Drops your form first (not Moonkin Form).", -- luacheck: no max line length
 		body = function()
 			return ("#showtooltip %s\n" .. Drop("balance") .. "/cast [@mouseover,harm,nodead][] %s"):format(S("moonfire"), S("moonfire"))
 		end },
-	{ key = "cleanse", name = "FD Cleanse", needs = { { "abolishPoison", "curePoison", "removeCurse" } }, default = false,
+	{ key = "cleanse", name = "FD Cleanse", needs = { { "abolishPoison", "curePoison", "removeCurse" } },
 		desc = "Cures poison on your mouseover, your friendly target, or yourself (Abolish Poison once you know it); hold Shift for Remove Curse. Drops your form first (not Moonkin Form or Tree of Life).", -- luacheck: no max line length
 		body = function()
 			local poison = (ns.IsCastable("abolishPoison") and S("abolishPoison")) or (ns.IsCastable("curePoison") and S("curePoison"))
 			local curse = ns.IsCastable("removeCurse") and S("removeCurse")
 			local who = "[@mouseover,help,nodead][help,nodead][@player]"
 			if poison and curse then
-				return ("#showtooltip\n" .. Drop("buff") .. "/cast [mod:shift,@mouseover,help,nodead][mod:shift,help,nodead][mod:shift,@player] %s; %s %s"):format( -- luacheck: no max line length
-					curse, who, poison)
+				return Fits(("#showtooltip\n" .. Drop("buff") .. "/cast [mod:shift,@mouseover,help,nodead][mod:shift,help,nodead][mod:shift,@player] %s; %s %s"):format( -- luacheck: no max line length
+					curse, who, poison), ("#showtooltip %s\n" .. Drop("buff") .. "/cast %s %s"):format(poison, who, poison))
 			end
 			local spell = poison or curse
 			return ("#showtooltip %s\n" .. Drop("buff") .. "/cast %s %s"):format(spell, who, spell)
 		end },
-	{ key = "bash", name = "FD Bash", needs = { { "direBearForm", "bearForm" }, "bash" }, default = false,
+	{ key = "bash", name = "FD Bash", needs = { { "direBearForm", "bearForm" }, "bash" },
 		desc = "Bash the enemy under your mouse, or your target (stuns and interrupts); hold Shift to Bash your focus. Out of Bear Form the first press shifts you in.", -- luacheck: no max line length
 		body = function()
 			local bear = Forms("bear")
@@ -541,7 +561,7 @@ M.LIST = {
 			return ("#showtooltip %s\n/cast [noform:%s] !%s; [mod:shift,@focus,harm,nodead][@mouseover,harm,nodead][] %s"):format(
 				S("bash"), bear, S(ns.BearFormKey()), S("bash"))
 		end },
-	{ key = "travel", name = "FD Travel", needs = { { "travelForm", "aquaticForm", "catForm" } }, default = false,
+	{ key = "travel", name = "FD Travel", needs = { { "travelForm", "aquaticForm", "catForm" } },
 		desc = "One button for getting about: Aquatic Form in water, Travel Form outdoors, Cat Form indoors. Press again in Travel or Aquatic Form to leave it; it never takes you out of Cat Form (or Prowl) indoors.", -- luacheck: no max line length
 		body = function()
 			local parts = {}
@@ -559,7 +579,7 @@ M.LIST = {
 			end
 			return "#showtooltip\n/cast " .. table.concat(parts, "; ")
 		end },
-	{ key = "bearWeapon", name = "FD Bear Weapon", needs = { { "direBearForm", "bearForm" } }, default = false,
+	{ key = "bearWeapon", name = "FD Bear Weapon", needs = { { "direBearForm", "bearForm" } },
 		desc = "Equips the weapon in your bags with the most Bear attack power (more than the one you're holding) and shifts into Bear Form. Picks the weapon itself; hold Alt and press again to put your usual weapon back.", -- luacheck: no max line length
 		ready = function()
 			return M.BearWeapon() ~= nil, "a weapon with more Bear attack power in your bags"
@@ -572,17 +592,17 @@ M.LIST = {
 			return ("#showtooltip %s\n" .. SwapLines(weapon) .. "/cast [nomod:alt,noform:%s] !%s"):format(
 				S(ns.BearFormKey()), bear, S(ns.BearFormKey()))
 		end },
-	{ key = "primalBite", name = "FD Primal Bite", needs = { { "direBearForm", "bearForm" }, "maul", "primalBite" }, default = false,
+	{ key = "primalBite", name = "FD Primal Bite", needs = { { "direBearForm", "bearForm" }, "maul", "primalBite" },
 		desc = "Primal Bite, Forever's high-threat Bear attack, with Maul queued on your next swing in the same press and auto-attack on. Out of Bear Form it shifts you in first.", -- luacheck: no max line length
 		body = function()
 			return M.MaulWeave("primalBite")
 		end },
-	{ key = "swipe", name = "FD Swipe", needs = { { "direBearForm", "bearForm" }, "maul", "swipe" }, default = false,
+	{ key = "swipe", name = "FD Swipe", needs = { { "direBearForm", "bearForm" }, "maul", "swipe" },
 		desc = "Swipe for several mobs, with Maul queued on your next swing in the same press and auto-attack on. Out of Bear Form it shifts you in first.", -- luacheck: no max line length
 		body = function()
 			return M.MaulWeave("swipe")
 		end },
-	{ key = "berserk", name = "FD Berserk", needs = { "berserk" }, default = false,
+	{ key = "berserk", name = "FD Berserk", needs = { "berserk" },
 		desc = "Burst: Berserk, plus Tiger's Fury in Cat Form, in one press (neither uses the global cooldown). Out of Cat and Bear Form the first press shifts you into Cat Form.", -- luacheck: no max line length
 		body = function()
 			local cat, feral = FormIndex("cat"), Forms("cat", "bear")
@@ -594,27 +614,32 @@ M.LIST = {
 			return ("#showtooltip %s\n/cast [noform:%s] !%s\n/cast [form:%s] %s%s"):format(
 				S("berserk"), feral, S("catForm"), feral, S("berserk"), fury)
 		end },
-	{ key = "insectSwarm", name = "FD Insect Swarm", needs = { "insectSwarm" }, default = false,
+	{ key = "insectSwarm", name = "FD Insect Swarm", needs = { "insectSwarm" },
 		desc = "Insect Swarm on the enemy under your mouse, or your target, to keep it on several mobs without retargeting. Drops your form first (not Moonkin Form).", -- luacheck: no max line length
 		body = function()
 			return ("#showtooltip %s\n" .. Drop("balance") .. "/cast [@mouseover,harm,nodead][] %s"):format(S("insectSwarm"), S("insectSwarm"))
 		end },
-	{ key = "sootheAnimal", name = "FD Soothe Animal", needs = { "sootheAnimal" }, default = false,
+	{ key = "sootheAnimal", name = "FD Soothe Animal", needs = { "sootheAnimal" },
 		desc = "Soothe Animal on the beast under your mouse, or your target: its aggro radius shrinks by 10 yards (the aggro radius markers count it), so you can slip past. Drops your form first (not Moonkin Form).", -- luacheck: no max line length
 		body = function()
 			return ("#showtooltip %s\n" .. Drop("balance") .. "/cast [@mouseover,harm,nodead][] %s"):format(S("sootheAnimal"), S("sootheAnimal"))
 		end },
-	{ key = "trinkets", name = "FD Trinkets", needs = {}, default = false,
+	{ key = "trinkets", name = "FD Trinkets", needs = {},
 		desc = "Uses both trinkets at once.",
 		body = function()
 			return "#showtooltip 13\n/use 13\n/use 14"
 		end },
-	{ key = "nextTarget", name = "FD Next Target", needs = {}, default = false,
+	{ key = "nextTarget", name = "FD Next Target", needs = {},
 		desc = "Drops a dead or friendly target, picks the nearest enemy if you have none, and starts attacking. Never breaks Prowl.",
 		body = function()
 			return "#showtooltip\n/cleartarget [dead][help]\n/targetenemy [noexists]\n/startattack [harm,nodead,nostealth]"
 		end },
 }
+
+-- The macros that used to be on unless you unticked them. Someone who already had the macros
+-- switched on keeps these (Macros.lua ticks them once), so an update doesn't delete them.
+M.ONCE_DEFAULT = { "rejuv", "regrowth", "healingTouch", "mark", "thorns", "innervate", "rebirth", "maul", "claw", "roots",
+	"hibernate", "shiftCat", "shiftBear", "powershift", "reshift", "bearRejuv", "prowl", "opener", "faerie", "barkskin", "swiftHeal" }
 
 local BY_KEY = {}
 for _, def in ipairs(M.LIST) do
@@ -636,3 +661,4 @@ M.GROUPS = {
 M.BY_KEY = BY_KEY
 
 M.ICON, M.MAX_CHARACTER_MACROS, M.MAX_ACCOUNT_MACROS, M.SpellName = ICON, MAX_CHARACTER_MACROS, MAX_ACCOUNT_MACROS, S
+M.MAX_BODY = MAX_BODY

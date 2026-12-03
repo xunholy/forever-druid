@@ -5,6 +5,9 @@
 -- ever produce data: no functions, no code, bounded size and depth.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local PREFIX = "!FD1!"

@@ -10,7 +10,21 @@ do
 	local mac = ns.macros
 	check(#W.AllMacros() == 0, "off by default: no macros made at login")
 
+	-- Opt-in twice over: the switch is off, and so is every macro until it's ticked.
 	W.Slash("macros on")
+	W.Advance(2)
+	local hinted = false
+	for _, line in ipairs(W.printed) do
+		hinted = hinted or tostring(line):find("no macros are ticked yet", 1, true) ~= nil
+	end
+	check(#W.AllMacros() == 0 and hinted, "switched on with nothing ticked: no macros, and it says to tick some")
+	local anyTicked = false
+	for _, def in ipairs(mac.LIST) do
+		anyTicked = anyTicked or mac.IsTicked(def.key)
+	end
+	check(not anyTicked and not mac.AnyTicked(), "every macro starts unticked")
+	tickOriginal(ns)
+	mac.Sync()
 	local names = {}
 	for _, m in ipairs(W.AllMacros()) do
 		names[#names + 1] = m.name
@@ -153,6 +167,7 @@ do
 	login(W)
 	W.Advance(5)
 	check(not labels(ns.modules.reminders.active)["Bear Form"], "level 40 with Dire Bear Form: no Bear Form quest reminder")
+	tickOriginal(ns)
 	ns.macros.SetManaged(true)
 	local bear = W.Macro("FD Bear Form")
 	check(bear and bear.body:find("/cast !Dire Bear Form", 1, true), "bear powershift uses Dire Bear Form once you have it")
@@ -175,7 +190,7 @@ do
 		ranks = { auto = false, keep = { ["Healing Touch"] = true } } }
 	local clean = ns.SanitizeProfile(hostile)
 	check(clean.restock.enabled == false and clean.restock.seeds == 20, "import can't switch on reagent buying (amounts still come over)")
-	check(clean.macros.manage == true and clean.macros.enabled.mark == nil, "import keeps your macro choices")
+	check(clean.macros.manage == true and clean.macros.enabled.mark == true, "import keeps your macro choices")
 	check(clean.ranks.auto == true and clean.ranks.keep["healing touch"], "import keeps your rank setting; kept spells lower-cased")
 
 	-- Restock buys the exact seed or nothing, in capped whole stacks.
@@ -256,6 +271,7 @@ do
 	W.Advance(5)
 	local mac = ns.macros
 	ns.db.macros.place = "character" -- this scenario is about the 30-slot limit
+	tickOriginal(ns)
 	W.Slash("macros on")
 	W.Advance(2)
 	local function Body(name)
@@ -299,6 +315,8 @@ do
 		"FD Mark: Shift for Gift of the Wild")
 	check(Body("FD Rebirth"):find("[combat,@mouseover,help,dead][combat,help,dead] Rebirth; [@mouseover,help,dead][help,dead] Revive", 1, true),
 		"FD Rebirth: Rebirth in combat, Revive out of it")
+	check(Body("FD Rebirth"):find("/cancelform [@mouseover,help,dead,form:1/2/3,nostealth][help,dead,form:1/2/3,nostealth]\n/stopmacro [form:1/2/3]\n", 1, true), -- luacheck: no max line length
+		"FD Rebirth only drops your form when there's someone dead to cast on")
 	check(Body("FD Prowl"):find("/dismount [mounted]\n/cast [noform:1] !Cat Form; Prowl", 1, true), "FD Prowl: off the mount first")
 	check(Body("FD Ravage Opener"):find("/cast [noform:1] !Cat Form; [stealth] Ravage; [nocombat] Prowl; Shred", 1, true),
 		"FD Ravage Opener: Ravage from stealth, Prowl out of combat, Shred once the fight is on")
@@ -330,7 +348,7 @@ do
 	W.itemIDs["item:mace"], W.itemIDs["item:orb"] = 1111, 2222
 	W.itemStats["item:mace"] = { ITEM_MOD_SPIRIT_SHORT = 4, ITEM_MOD_STRENGTH_SHORT = 2 }
 	for _, def in ipairs(mac.LIST) do
-		if def.default == false then
+		if not mac.IsTicked(def.key) then
 			mac.SetWanted(def.key, true)
 		end
 	end
@@ -370,10 +388,8 @@ do
 	check(W.ShowOptionsPanel(), "the grouped Macros page builds")
 	HouseRules() -- the original set, with every spell known
 	-- Make room: untick the original set (they're checked above).
-	for _, def in ipairs(mac.LIST) do
-		if def.default ~= false then
-			mac.SetWanted(def.key, false)
-		end
+	for _, key in ipairs(mac.ONCE_DEFAULT) do
+		mac.SetWanted(key, false)
 	end
 	W.Advance(2)
 	local missing = {}
@@ -486,6 +502,7 @@ do
 	end)
 	login(W)
 	W.Advance(5)
+	tickOriginal(ns)
 	ns.macros.SetManaged(true)
 	local prowl = W.Macro("FD Prowl").body
 	check(prowl:find("[noform:3] !Cat Form; Prowl", 1, true), "FD Prowl uses Cat = 3")
@@ -560,6 +577,7 @@ do
 	end)
 	login(W)
 	W.Advance(5)
+	tickOriginal(ns)
 	ns.macros.SetManaged(true)
 	W.Advance(2)
 	local reshiftMacro = W.Macro("FD Reshift")
@@ -695,5 +713,64 @@ do
 	W2.Advance(5)
 	check(ns2.macros.Status("prowl") == "ready" and W2.Macro("FD Prowl").body:find("[noform:3] !Cat Form", 1, true),
 		"another druid on the account takes over the shared macros and fits them to its own stance bar")
+	noErrors(W2, "no errors")
+end
+
+---------------------------------------------------------------------------
+do
+	section("macros: spell names too long for the 255-byte limit (other languages)")
+	local W, ns = fresh()
+	-- Russian names take two bytes a letter; stand-ins of the same byte length.
+	local long = ("x"):rep(60)
+	for _, spell in ipairs({ { 21849, "Gift " .. long }, { 1237948, "Revive " .. long }, { 5185, ("y"):rep(120) } }) do
+		table.insert(W.state.spellbook, spell)
+	end
+	W.RebuildNames()
+	login(W)
+	W.Advance(5)
+	local mac = ns.macros
+	tickOriginal(ns)
+	W.Slash("macros on")
+	W.Advance(2)
+	local mark, rebirth = W.Macro("FD Mark"), W.Macro("FD Rebirth")
+	check(mark and #mark.body <= 255 and mark.body:find("[@player] Mark of the Wild", 1, true) and not mark.body:find("Gift", 1, true),
+		"FD Mark falls back to Mark of the Wild alone when the Shift version doesn't fit")
+	check(rebirth and #rebirth.body <= 255 and rebirth.body:find("[help,dead] Rebirth", 1, true) and not rebirth.body:find("Revive", 1, true),
+		"FD Rebirth falls back to Rebirth alone")
+	check(W.Macro("FD Healing Touch") == nil and mac.Status("healingTouch") == "long",
+		"a macro with no shorter version isn't created, and its status says it's too long")
+	check(ns.MacroStatusText("healingTouch"):find("too long", 1, true), "the settings page says so")
+	noErrors(W, "no errors")
+end
+
+---------------------------------------------------------------------------
+do
+	section("macros: opt-in, without taking macros away from someone who already had them")
+	-- Saved by a version where the original set was on unless unticked: Thorns unticked, Growl ticked.
+	local W, ns = fresh(function()
+		ForeverDruidDB = { profiles = { Default = { macros = { manage = true, enabled = { thorns = false, growl = true } } } },
+			chars = {} }
+	end)
+	login(W)
+	W.Advance(5)
+	local mac = ns.macros
+	check(W.Macro("FD Mark") and W.Macro("FD Cat Form") and W.Macro("FD Prowl"), "the macros they had are still made")
+	check(mac.IsTicked("mark") and not mac.IsTicked("thorns") and W.Macro("FD Thorns") == nil, "one they unticked stays off")
+	check(not mac.IsTicked("dash") and W.Macro("FD Dash") == nil, "ones that were never on stay off")
+	ns.db.macros.enabled.mark = false
+	mac.Sync()
+	check(ns.db.macros.optIn and not mac.IsTicked("mark"), "carried over once: unticking afterwards sticks")
+
+	-- Had the switch off: nothing is ticked when they turn it on.
+	local W2, ns2 = fresh(function()
+		ForeverDruidDB = { profiles = { Default = { macros = { manage = false, enabled = {} } } }, chars = {} }
+	end)
+	login(W2)
+	W2.Advance(5)
+	W2.Slash("macros on")
+	W2.Advance(2)
+	check(#W2.AllMacros() == 0 and not ns2.macros.AnyTicked(), "someone who never switched macros on gets none until they tick them")
+	check(W2.ShowOptionsPanel(), "the Macros page builds")
+	noErrors(W, "no errors")
 	noErrors(W2, "no errors")
 end

@@ -3,6 +3,9 @@
 -- content shown while the HUD is unlocked.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 ---------------------------------------------------------------------------
 -- Icon style
@@ -37,7 +40,7 @@ function ns.StyleIcon(frame)
 			icon:SetTexCoord(0, 1, 0, 1)
 		end
 	end
-	if cooldown and cooldown.SetCountdownFont then
+	if cooldown then
 		-- Outlined numbers stay readable over bright icon art.
 		pcall(cooldown.SetCountdownFont, cooldown, "GameFontHighlightOutline")
 	end
@@ -114,7 +117,7 @@ end
 -- secret values, so the tints keep working in combat where the booleans can't be read.
 local colors
 local function Colors()
-	if not colors and CreateColor then
+	if not colors then
 		colors = {
 			white = CreateColor(1, 1, 1, 1),
 			dim = CreateColor(0.45, 0.45, 0.45, 1),
@@ -136,33 +139,34 @@ local function Reset(frame)
 	end
 end
 
+local function Tint(frame, spellID, usable, range, c)
+	if usable then
+		local isUsable, noPower = C_Spell.IsSpellUsable(spellID)
+		frame.icon:SetVertexColorFromBoolean(isUsable, c.white, c.dim)
+		frame.powerTint:SetVertexColorFromBoolean(noPower, c.blue, c.clear)
+	else
+		frame.icon:SetVertexColor(1, 1, 1, 1)
+		frame.powerTint:SetVertexColor(0, 0, 0, 0)
+	end
+	-- No and/or here: "out of range" is false, and `false or nil` would turn it into "no check".
+	local inRange
+	if range then
+		inRange = C_Spell.IsSpellInRange(spellID)
+	end
+	-- nil means "no range to check" (self buffs, no target); a secret value is never nil.
+	if ns.IsSecret(inRange) or inRange ~= nil then
+		frame.rangeTint:SetVertexColorFromBoolean(inRange, c.clear, c.red)
+	else
+		frame.rangeTint:SetVertexColor(0, 0, 0, 0)
+	end
+end
+
 function ns.ApplyTints(frame, spellID, usable, range)
-	local c = Colors()
-	if not (c and spellID and frame.icon.SetVertexColorFromBoolean) then
+	if not spellID then
 		return
 	end
 	ns.tintStats.calls = ns.tintStats.calls + 1
-	local ok = pcall(function()
-		if usable and C_Spell.IsSpellUsable then
-			local isUsable, noPower = C_Spell.IsSpellUsable(spellID)
-			frame.icon:SetVertexColorFromBoolean(isUsable, c.white, c.dim)
-			frame.powerTint:SetVertexColorFromBoolean(noPower, c.blue, c.clear)
-		else
-			frame.icon:SetVertexColor(1, 1, 1, 1)
-			frame.powerTint:SetVertexColor(0, 0, 0, 0)
-		end
-		-- No and/or here: "out of range" is false, and `false or nil` would turn it into "no check".
-		local inRange
-		if range and C_Spell.IsSpellInRange then
-			inRange = C_Spell.IsSpellInRange(spellID)
-		end
-		-- nil means "no range to check" (self buffs, no target); a secret value is never nil.
-		if ns.IsSecret(inRange) or inRange ~= nil then
-			frame.rangeTint:SetVertexColorFromBoolean(inRange, c.clear, c.red)
-		else
-			frame.rangeTint:SetVertexColor(0, 0, 0, 0)
-		end
-	end)
+	local ok = pcall(Tint, frame, spellID, usable, range, Colors())
 	if not ok then
 		ns.tintStats.failures = ns.tintStats.failures + 1
 		pcall(Reset, frame)
@@ -180,9 +184,6 @@ end
 ---------------------------------------------------------------------------
 
 function ns.Pulse(frame)
-	if not frame.CreateAnimationGroup then
-		return
-	end
 	local pulse = Part(frame, "fdPulse")
 	if not pulse then
 		local glow = frame:CreateTexture(nil, "OVERLAY", nil, 7)

@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+**Changed**
+- Forever Druid now loads only on a druid on WoW Forever. On any other class, or on another
+  version of the game, nothing is loaded: no frames, no events, no saved data. `/fd` says why.
+  `/fd probe` no longer works on other classes.
+- Lighter in a fight. The aggro radius no longer re-reads Soothe and rebuilds every nameplate's
+  label five times a second, the party panel and heal frames share one reading of your HoTs
+  per member, the Powershift pips and cue update when your mana, energy or rage changes instead
+  of on a timer, and cooldowns, alerts and the five-second-rule bar stop working when there's
+  nothing to show.
+- Soothe Animal on a mob can take up to a second to show in its aggro radius.
+- Forever Druid sits under a "Druid" heading in the game's AddOns list.
+- Macros are opt-in. Every macro starts unticked, and the "Also create the matching druid macros"
+  box on the play style window starts unticked too. If you already had macros switched on, the
+  ones you had stay ticked and nothing is deleted.
+
+**Fixed**
+- FD Rebirth no longer takes you out of Bear or Cat Form when there's nobody dead under your
+  mouse or targeted. It used to drop the form first and then find it had nothing to cast.
+- FD Rejuvenation, FD Mark, FD Cleanse and FD Rebirth are still created when the two-spell
+  version is too long for a macro, which happens with long spell names in some languages: they
+  fall back to the one spell. A macro with no shorter version now says "too long for a macro in
+  this language" on the Macros page instead of "not created yet".
+- FD Bear Rejuv's description said to keep pressing. One press too many starts it over and
+  takes you out of Bear Form again, so it now says to stop once you're a bear.
+
 ## 0.9.0
 
 **New**

@@ -1,6 +1,9 @@
 -- Slash commands: /fd and everything after it. The settings panel is Options.lua.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 ---------------------------------------------------------------------------
@@ -11,10 +14,6 @@ local function Status()
 	ns.Print(("v%s - %s %s, %s %s, %s %s, %s %s"):format(ns.VERSION,
 		L["form"], tostring(ns.form), L["talents"], tostring(ns.tree or L["none"]),
 		L["role"], tostring(ns.role), L["profile"], tostring(ns.profileName)))
-	if not ns.isDruid then
-		ns.Print(L["Not a druid: modules are off. /fd probe still works."])
-		return
-	end
 	local cpu = ns.CpuSummary and ns.CpuSummary()
 	if cpu then
 		ns.Print("  " .. cpu)
@@ -169,13 +168,13 @@ BINDING_NAME_FOREVERDRUID_MENU = L["Quick settings menu"]
 BINDING_NAME_FOREVERDRUID_OPTIONS = L["All settings"]
 
 function ForeverDruid_ToggleUnlock()
-	if ns.db and ns.isDruid and ns.SetUnlocked(not ns.db.unlocked) then
+	if ns.db and ns.SetUnlocked(not ns.db.unlocked) then
 		ns.Print(ns.db.unlocked and L["unlocked: drag any green box to move the whole HUD, shift-drag one to give it its own spot, then /fd lock"] or L["locked"])
 	end
 end
 
 function ForeverDruid_OpenQuickMenu()
-	if ns.db and ns.isDruid and ns.OpenQuickMenu then
+	if ns.db then
 		ns.OpenQuickMenu()
 	end
 end
@@ -214,13 +213,12 @@ SlashCmdList.FOREVERDRUID = function(input)
 		ns.SetStackEnabled(enabled)
 		ns.Print(L["automatic stack"] .. " " .. (ns.db.layout.stack and L["on"] or L["off"]))
 	elseif command == "macros" or command == "macro" then
-		if not ns.isDruid then
-			ns.Print(L["Not a druid: modules are off. /fd probe still works."])
-			return
-		end
 		local action = rest and strlower(strtrim(rest)) or ""
 		if action == "on" or action == "off" then
 			ns.macros.SetManaged(action == "on")
+			if action == "on" and not ns.macros.AnyTicked() then
+				ns.Print(L["no macros are ticked yet: tick the ones you want on the Macros page (/fd macros)"])
+			end
 		elseif action == "sync" or action == "update" then
 			local _, result = ns.macros.Sync()
 			ns.macros.Report(result)
@@ -235,10 +233,6 @@ SlashCmdList.FOREVERDRUID = function(input)
 			end
 		end
 	elseif command == "ranks" or command == "rank" then
-		if not ns.isDruid then
-			ns.Print(L["Not a druid: modules are off. /fd probe still works."])
-			return
-		end
 		local action, spell = strsplit(" ", rest or "", 2)
 		action = strlower(action or "")
 		spell = spell and strtrim(spell) or nil
@@ -273,10 +267,6 @@ SlashCmdList.FOREVERDRUID = function(input)
 	elseif command == "whatsnew" or command == "news" then
 		ns.ShowWhatsNew()
 	elseif command == "minimap" then
-		if not ns.isDruid then
-			ns.Print(L["Not a druid: modules are off. /fd probe still works."])
-			return
-		end
 		if not ns.SetMinimapButtonShown then
 			-- The client reads an addon's file list only at startup.
 			ns.Print(L["restart the game (not just /reload) to load the minimap button"])

@@ -1,6 +1,7 @@
 # Development
 
-Forever Druid is plain Lua 5.1 for the WoW client, with no libraries. A test suite runs the whole
+Forever Druid is plain Lua 5.1 for the WoW client. Its only library is LibRangeCheck-3.0 (with
+LibStub), used for the aggro radius. A test suite runs the whole
 addon against a model of the Forever client in standard Lua, so most work happens without starting
 the game.
 
@@ -20,6 +21,20 @@ On WSL the AddOns folder is usually under `/mnt/c/Program Files (x86)/World of W
 CI (`.github/workflows/ci.yml`) runs syntax checks, luacheck and the tests on every push and pull
 request that touches the addon. Releases are covered in [PUBLISHING.md](PUBLISHING.md).
 
+## One client, one class
+
+Forever Druid runs on WoW Forever, on a druid, and nowhere else. `Core.lua` checks both as it loads
+(`WOW_PROJECT_ID == WOW_PROJECT_CAMELOT`, and `UnitClass`) and sets `ns.supported`. Every other file
+starts with `if not ns.supported then return end`, so on another class or client there are no
+frames, events, timers or saved data; only `/fd`, the key bindings and the addon-compartment entry
+stay defined, as no-ops. A new file needs that same first line.
+
+Because of that, code doesn't test whether an API exists before calling it. If the Forever
+interface source documents it (see [where the facts come from](forever-restrictions.md#where-the-facts-come-from)),
+call it. Guard only what Forever really may refuse: a secret result, a protected action in combat,
+another addon having replaced a Blizzard frame. `Probe.lua` is the exception: recording what exists
+is its job.
+
 ## The rule that shapes everything: hidden values
 
 On Forever, many values reach addon code as **secrets** (see
@@ -35,7 +50,7 @@ concatenates, formats, indexes or boolean-tests a secret raises an error. In pra
   `SetVertexColorFromBoolean`, `SetCooldownFromExpirationTime` and
   `SetCooldownFromDurationObject` accept them. Pass hidden values straight through.
 - **Thresholds go through curves.** `UnitPowerPercent` and `UnitHealthPercent` take a
-  `C_CurveUtil` curve; the client evaluates it and the (still hidden) result can drive an alpha.
+  `C_CurveUtil` curve (build one with `ns.Curve(x1, y1, x2, y2, ...)`); the client evaluates it and the (still hidden) result can drive an alpha.
   Nest frames to AND two conditions.
 - **When in doubt, stay quiet.** A feature that needs a readable answer checks for it and shows
   nothing if it's hidden, and counts that in its `stats` table for the probe.
@@ -60,7 +75,7 @@ The `.toc` load order is the dependency order:
 | File | Role |
 |---|---|
 | `Locale.lua` | `ns.L`: returns the English string it is asked for |
-| `Core.lua` | Namespace, event helpers (`ns.On`, `ns.OnUnit`, `ns.Listen`/`ns.Fire`, `ns.Debounce`), secret helpers, profiles and defaults, the shared root frame and visibility, movable anchors, the automatic stack, nudging and the grid, the module system |
+| `Core.lua` | The Forever-and-druid check (`ns.supported`), namespace, event helpers (`ns.On`, `ns.OnUnit`, `ns.Listen`/`ns.Fire`, `ns.Debounce`), secret helpers, profiles and defaults, the shared root frame and visibility, movable anchors, the automatic stack, nudging and the grid, the module system |
 | `Spells.lua` | The spell catalogue (`ns.SPELLS`, keyed names with fallback IDs), spellbook scan (`ns.KnownSpell`, `ns.IsCastable`, ranks, passives), player aura lookup |
 | `Spec.lua` | Form detection, talent trees, unspent points, role (`ns.role`), `FD_FORM_CHANGED` / `FD_ROLE_CHANGED` |
 | `Libs/` | Vendored LibStub and LibRangeCheck-3.0 (v39 from upstream main, MIT); see `NOTICE` |
@@ -97,6 +112,19 @@ add the key to `ns.STACK_ORDER`. Anchors come from
 Events from the game use `ns.On(event, fn)` and `ns.OnUnit(event, unit, fn)`. Internal messages use
 `ns.Fire` / `ns.Listen`: `FD_LOGIN`, `FD_SPELLS_CHANGED`, `FD_FORM_CHANGED`, `FD_ROLE_CHANGED`,
 `FD_LOCK_CHANGED`, `FD_REMINDERS_CHANGED`, `FD_MACROS_CHANGED`.
+
+## Keeping it cheap
+
+The HUD redraws on events that fire many times a second in a fight (`UNIT_POWER_FREQUENT`,
+`UNIT_AURA`, `SPELL_UPDATE_COOLDOWN`) and on a few timers. In those paths:
+
+- Don't build a closure or a table per call. `pcall(fn, a, b)` with a function defined once, not
+  `pcall(function() ... end)`; pass `ns.Debounce` a function made once in `Init`.
+- Keep answers that only change on a known event until that event: localized name sets and
+  candidate spell IDs until `FD_SPELLS_CHANGED`, the shift cost until maximum mana or the form
+  changes, your HoTs on a unit until that unit's `UNIT_AURA`.
+- Only re-anchor or re-label a widget when what it shows changed.
+- A timer checks that there's something to watch before doing work (a target, a group, a proc).
 
 ## Tests
 

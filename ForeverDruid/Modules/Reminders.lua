@@ -6,6 +6,9 @@
 -- module touches them only then, and hides them as combat starts (before the lockdown applies).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("reminders", {})
@@ -89,7 +92,7 @@ end
 local function CountItems(itemIDs)
 	local total = 0
 	for _, itemID in ipairs(itemIDs) do
-		local count = ns.SafeReadable(C_Item and C_Item.GetItemCount, itemID)
+		local count = ns.SafeReadable(C_Item.GetItemCount, itemID)
 		total = total + (tonumber(count) or 0)
 	end
 	return total
@@ -189,7 +192,7 @@ local function IconFor(index, parent)
 		label:SetPoint("TOP", frame, "BOTTOM", 0, -2)
 		frame.label = label
 		frame:SetScript("OnEnter", function(self)
-			if GameTooltip and self.fdTip then
+			if self.fdTip then
 				GameTooltip:SetOwner(self, "ANCHOR_TOP")
 				GameTooltip:SetText(self.fdTip)
 				if self.fdCast then
@@ -211,18 +214,14 @@ local function IconFor(index, parent)
 			end
 			if button == "RightButton" or not self.fdCast then
 				M.Dismiss(self.fdItem)
-				if GameTooltip then
-					GameTooltip:Hide()
-				end
+				GameTooltip:Hide()
 				if not InCombatLockdown() then
 					M:Refresh()
 				end
 			end
 		end)
 		frame:SetScript("OnLeave", function()
-			if GameTooltip then
-				GameTooltip:Hide()
-			end
+			GameTooltip:Hide()
 		end)
 		icons[index] = frame
 	end
@@ -239,13 +238,14 @@ function M:Init()
 	local cfg = ns.ModuleConfig("reminders")
 	self.anchor = ns.CreateAnchor("reminders", cfg.size, cfg.size, { "CENTER", "CENTER", 0, 140 }, L["Reminders"], { secure = true })
 
+	local function Refresh()
+		if self.enabled then
+			self:Refresh()
+		end
+	end
 	local function Queue()
 		if self.enabled then
-			ns.Debounce("reminders", 0.3, function()
-				if self.enabled then
-					self:Refresh()
-				end
-			end)
+			ns.Debounce("reminders", 0.3, Refresh)
 		end
 	end
 	ns.OnUnit("UNIT_AURA", "player", Queue)
@@ -312,7 +312,7 @@ function M:Refresh()
 		frame:SetAttribute("type", cast and "spell" or nil)
 		frame:SetAttribute("spell", cast)
 		frame:SetAttribute("unit", cast and "player" or nil)
-		frame:SetAttribute("type2", ATTRIBUTE_NOOP or "") -- right-click never casts: it dismisses
+		frame:SetAttribute("type2", ATTRIBUTE_NOOP) -- right-click never casts: it dismisses
 		frame.fdItem = item.id and item or nil -- preview samples have no id: nothing to dismiss
 		frame:EnableMouse(not ns.db.unlocked)
 		frame:Show()

@@ -7,6 +7,9 @@
 -- (and the probe counts it), so nothing here can show something wrong.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("alerts", {})
@@ -32,7 +35,7 @@ M.growlMissUntil = 0
 -- Needs a readable spell ID and threat status; otherwise says nothing.
 function M.CheckGrowl()
 	local cfg = ns.ModuleConfig("alerts")
-	if not cfg.growl or not UnitThreatSituation then
+	if not cfg.growl then
 		return
 	end
 	local ok, status = pcall(UnitThreatSituation, "player", "target")
@@ -63,9 +66,8 @@ local function IconFor(index)
 end
 
 local function PlayAlertSound()
-	if ns.ModuleConfig("alerts").sound and PlaySound then
-		local kit = SOUNDKIT and SOUNDKIT.ALARM_CLOCK_WARNING_3 or 12867
-		pcall(PlaySound, kit, "Master")
+	if ns.ModuleConfig("alerts").sound then
+		pcall(PlaySound, SOUNDKIT.ALARM_CLOCK_WARNING_3, "Master")
 	end
 end
 
@@ -101,7 +103,7 @@ function M.ApplyAuraUpdate(info)
 	end
 	-- A proc refreshed in place: take its new timer if the client shows it.
 	local updated = info.updatedAuraInstanceIDs
-	if not ns.IsSecret(updated) and type(updated) == "table" and C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID then
+	if not ns.IsSecret(updated) and type(updated) == "table" then
 		for _, instance in ipairs(updated) do
 			local entry = not ns.IsSecret(instance) and M.active[instance]
 			if entry then
@@ -150,10 +152,7 @@ function M.LosingAggro()
 	if not ns.SafeReadable(UnitExists, "target") or ns.SafeReadable(UnitCanAttack, "player", "target") ~= true then
 		return false
 	end
-	if not cfg.threatSolo and not (IsInGroup and ns.SafeReadable(IsInGroup)) then
-		return false
-	end
-	if not UnitThreatSituation then
+	if not cfg.threatSolo and not ns.SafeReadable(IsInGroup) then
 		return false
 	end
 	local ok, status = pcall(UnitThreatSituation, "player", "target")
@@ -208,8 +207,11 @@ function M:Init()
 			self:Refresh()
 		end
 	end)
+	-- Polled, because threat and a proc's end don't always raise an event we may read. Only while
+	-- there's something to watch: a proc up, a banner to clear, a Growl just cast, or tanking.
 	C_Timer.NewTicker(0.25, function()
-		if self.enabled then
+		if self.enabled and (next(M.active) or banner:IsShown() or GetTime() < M.growlMissUntil
+			or (ns.form == "bear" and ns.InCombat()) or ns.Previewing()) then
 			local ok, err = pcall(self.Refresh, self)
 			if not ok then
 				ns.ReportError(err)

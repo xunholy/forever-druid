@@ -10,6 +10,9 @@
 -- straight to the bar and a shade so the client draws them.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 local M = ns.RegisterModule("healframes", {})
 
@@ -32,7 +35,7 @@ local header
 local decorated = setmetatable({}, { __mode = "k" })
 local pending = false
 local MODIFIERS = { "", "shift-", "ctrl-", "alt-" }
-local NOOP = ATTRIBUTE_NOOP or ""
+local NOOP = ATTRIBUTE_NOOP
 
 -- type and spell values for one action.
 local function TypeAndSpell(action, allowTarget)
@@ -158,7 +161,7 @@ end
 
 local colors
 local function Colors()
-	if not colors and CreateColor then
+	if not colors then
 		colors = { clear = CreateColor(0, 0, 0, 0), dim = CreateColor(0, 0, 0, 0.55) }
 	end
 	return colors
@@ -174,28 +177,25 @@ local function Paint(button)
 		return
 	end
 	d.name:SetText(UnitName(unit))
-	if UnitHealthPercent then
-		local ok, value = pcall(UnitHealthPercent, unit, true)
-		if ok then
-			d.bar:SetValue(value)
-		end
+	local ok, value = pcall(UnitHealthPercent, unit, true)
+	if ok then
+		d.bar:SetValue(value)
 	end
-	local hots = ns.modules.party and ns.modules.party.HotsOn and ns.modules.party.HotsOn(unit) or {}
+	local party = ns.modules.party
+	local hots = party.HotsOn(unit)
 	for i, icon in ipairs(d.hots) do
 		local aura = hots[i]
 		if aura then
-			pcall(function()
-				icon.icon:SetTexture(aura.icon)
-				icon.cooldown:SetCooldownFromExpirationTime(aura.expirationTime, aura.duration)
-			end)
+			party.ApplyHot(icon, aura)
 			icon:SetAlpha(1)
 		else
 			icon:SetAlpha(0)
 		end
 	end
 	local c = Colors()
-	if c and UnitInRange and d.shade.SetVertexColorFromBoolean and unit ~= "player" then
-		local ok, inRange = pcall(UnitInRange, unit)
+	if unit ~= "player" then
+		local inRange
+		ok, inRange = pcall(UnitInRange, unit)
 		if ok and (ns.IsSecret(inRange) or inRange ~= nil) then
 			d.shade:SetVertexColorFromBoolean(inRange, c.clear, c.dim)
 		end

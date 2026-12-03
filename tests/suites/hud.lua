@@ -232,11 +232,11 @@ do
 end
 
 do
-	local W, ns = fresh(function(W)
+	_G.ForeverDruidMinimapButton = nil
+	local W = fresh(function(W)
 		W.state.class = "WARLOCK"
 	end)
 	section("non-druid: no minimap button")
-	_G.ForeverDruidMinimapButton = nil
 	login(W)
 	check(_G.ForeverDruidMinimapButton == nil, "no minimap button on a warlock")
 	noErrors(W, "no errors")
@@ -610,6 +610,7 @@ do
 	check(not labels(ns.modules.reminders.active)["Talents 2"], "spending them clears it")
 
 	-- New macros.
+	tickOriginal(ns)
 	ns.macros.SetManaged(true)
 	local faerie = W.Macro("FD Faerie Fire")
 	check(faerie and faerie.body:find("[@mouseover,harm,nodead][] Faerie Fire", 1, true), "FD Faerie: mouseover Faerie Fire")

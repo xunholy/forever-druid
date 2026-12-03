@@ -279,6 +279,6 @@ do
 	login(W)
 	W.AddPlate("nameplate1", mob(40, { 25, 30 }))
 	local m = W.MarkerOn("nameplate1")
-	check(not ns.modules.aggroradius.enabled and (m == nil or not m:IsShown()), "no markers on other classes")
+	check(ns.modules == nil and (m == nil or not m:IsShown()), "no markers on other classes")
 	noErrors(W, "no Lua errors")
 end

@@ -14,8 +14,12 @@ do
 	check(ns.db.playstyle == "healer" and ns.db.role == "healer", "picking Healer sets the play style and role")
 	check(ns.db.modules.healframes.enabled and not ns.db.modules.combopoints.enabled and not ns.db.modules.powershift.enabled,
 		"Healer: click-to-heal frames on, Cat parts off")
+	check(not chooser.macros:GetChecked() and not ns.db.macros.manage and next(ns.db.macros.enabled) == nil and #W.AllMacros() == 0,
+		"picking a play style makes no macros unless you tick the box for them")
+	chooser.macros:SetChecked(true)
+	chooser.buttons.healer:GetScript("OnClick")(chooser.buttons.healer)
 	check(ns.db.macros.manage and ns.db.macros.enabled.swiftHeal and ns.db.macros.enabled.claw == false,
-		"Healer: the matching macros are switched on, others off")
+		"Healer with the box ticked: the matching macros are switched on, others off")
 	local tour = _G.ForeverDruidTour
 	check(tour and tour:IsShown(), "then the welcome tour")
 	tour:Hide()

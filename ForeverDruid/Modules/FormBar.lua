@@ -5,11 +5,14 @@
 -- the highlight and the cooldown sweep are plain drawing and update in combat too.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("formbar", {})
 
-local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
+local MANA = Enum.PowerType.Mana
 local buttons = {}
 local pending = false
 M.stats = { builds = 0, deferred = 0 }
@@ -45,16 +48,14 @@ local function ButtonFor(index)
 	cost:SetPoint("BOTTOM", button, "BOTTOM", 0, 1)
 	button.cost = cost
 	button:SetScript("OnEnter", function(self)
-		if GameTooltip and self.fdSpell then
+		if self.fdSpell then
 			GameTooltip:SetOwner(self, "ANCHOR_TOP")
 			GameTooltip:SetSpellByID(self.fdSpell)
 			GameTooltip:Show()
 		end
 	end)
 	button:SetScript("OnLeave", function()
-		if GameTooltip then
-			GameTooltip:Hide()
-		end
+		GameTooltip:Hide()
 	end)
 	buttons[index] = button
 	return button
@@ -114,21 +115,21 @@ function M:Build()
 end
 
 -- Highlight and cooldown: drawing only, fine in combat.
+local function DrawCooldown(button)
+	local duration = C_Spell.GetSpellCooldownDuration(button.fdSpell, false)
+	if duration then
+		button.cooldown:SetCooldownFromDurationObject(duration, true)
+	else
+		button.cooldown:Clear()
+	end
+end
+
 function M:UpdateState()
-	local active = GetShapeshiftForm and ns.SafeReadable(GetShapeshiftForm)
+	local active = ns.SafeReadable(GetShapeshiftForm)
 	for i = 1, self.count or 0 do
 		local button = buttons[i]
 		button.lit:SetAlpha((active and button.fdIndex == active) and 1 or 0)
-		if C_Spell.GetSpellCooldownDuration and button.cooldown.SetCooldownFromDurationObject then
-			pcall(function()
-				local duration = C_Spell.GetSpellCooldownDuration(button.fdSpell, false)
-				if duration then
-					button.cooldown:SetCooldownFromDurationObject(duration, true)
-				else
-					button.cooldown:Clear()
-				end
-			end)
-		end
+		pcall(DrawCooldown, button)
 	end
 end
 

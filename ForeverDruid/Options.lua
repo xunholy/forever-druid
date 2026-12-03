@@ -2,6 +2,9 @@
 -- Slash commands are in Commands.lua.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 ---------------------------------------------------------------------------
@@ -12,7 +15,7 @@ local panelCategory
 
 function ns.OpenOptions(category)
 	category = category or panelCategory
-	if category and Settings and Settings.OpenToCategory then
+	if category then
 		local id = category.GetID and category:GetID() or category.ID
 		if id then
 			Settings.OpenToCategory(id)
@@ -51,9 +54,7 @@ local function Tip(widget, label, text)
 		end
 	end)
 	widget:SetScript("OnLeave", function()
-		if GameTooltip then
-			GameTooltip:Hide()
-		end
+		GameTooltip:Hide()
 	end)
 end
 
@@ -760,6 +761,7 @@ local MACRO_STATUS = {
 	needs = "|cffaaaaaa" .. L["needs"] .. " %s|r",
 	off = "|cff808080" .. L["off"] .. "|r",
 	full = "|cffff5555" .. L["no free macro slot"] .. "|r",
+	long = "|cffff5555" .. L["too long for a macro in this language"] .. "|r",
 }
 
 -- "Macro slots: 28 of 30 used (18 Forever Druid's)", in red with what's waiting when they're full.
@@ -884,9 +886,6 @@ local function MacrosPage()
 end
 
 local function BuildPanel()
-	if not (Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory) then
-		return
-	end
 	panelCategory = Settings.RegisterCanvasLayoutCategory(MainPage(), ns.DISPLAY_NAME)
 	Settings.RegisterAddOnCategory(panelCategory)
 	if Settings.RegisterCanvasLayoutSubcategory then

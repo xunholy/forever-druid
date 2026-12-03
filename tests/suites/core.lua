@@ -1,4 +1,4 @@
--- Login, forms, roles, upgrades, levelling helpers and the non-druid path.
+-- Login, forms, roles, upgrades, levelling helpers, and nothing loading off-druid or off-Forever.
 -- Run through tests/run.lua, which provides check, section, noErrors, fresh, login and labels.
 
 ---------------------------------------------------------------------------
@@ -7,7 +7,7 @@ do
 	section("login: feral-specced Skyborne druid in caster form")
 	login(W)
 	noErrors(W, "no Lua errors on login")
-	check(ns.isDruid, "detects druid")
+	check(ns.supported, "loads on a Forever druid")
 	check(ns.profileName == "Default", "uses the Default profile")
 	check(ns.tree == "feral" and ns.role == "feral", ("talent line feral, role feral (got %s/%s)"):format(tostring(ns.tree), tostring(ns.role)))
 	check(ns.KnownSpell("readLeyline") == 1259705, "finds Forever's Read Leyline (1259705)")
@@ -345,16 +345,62 @@ end
 ---------------------------------------------------------------------------
 do
 	local W, ns = fresh(function(W)
-		W.state.class = "WARLOCK"
 		W.unknownEvents = { LEARNED_SPELL_IN_SKILL_LINE = true, PLAYER_CONTROL_LOST = true }
 	end)
-	section("non-druid: modules stay off, probe still works, unknown events tolerated")
+	section("events this client doesn't have are tolerated")
 	login(W)
-	W.Slash("probe")
 	W.Advance(6)
-	noErrors(W, "no errors on a warlock")
-	check(not ns.modules.manabar.initialized, "druid modules not initialised")
-	check(ForeverDruidProbe and #ForeverDruidProbe.snapshots >= 1, "manual probe recorded")
+	noErrors(W, "no errors with unknown events")
+end
+
+---------------------------------------------------------------------------
+-- Nothing may exist on another class or another client: no frames, timers, modules or saved data.
+local function inert(label, setup)
+	local before -- the stub's own frames (UIParent and so on)
+	local W, ns = fresh(function(W0)
+		setup(W0)
+		before = #W0.frames
+	end)
+	section(label .. ": nothing loads")
+	check(not ns.supported and ns.modules == nil and ns.On == nil, "no module or event code loaded")
+	check(#W.frames == before and #W.timers == 0, ("no frames or timers created (%d, %d)"):format(#W.frames - before, #W.timers))
+	login(W)
+	W.state.inCombat = true
+	W.Fire("PLAYER_REGEN_DISABLED")
+	W.Advance(6)
+	check(#W.frames == before and #W.timers == 0, "still none after login and combat")
+	check(ForeverDruidDB == nil and ForeverDruidProbe == nil, "nothing written to saved variables")
+	W.printed = {}
+	W.Slash("probe")
+	check(#W.printed == 1 and W.printed[1]:find("only runs on a druid on WoW Forever", 1, true), "/fd says why it's off")
+	local ok = pcall(function()
+		ForeverDruid_ToggleUnlock()
+		ForeverDruid_OpenQuickMenu()
+		ForeverDruid_OpenOptions()
+		ForeverDruid_OnAddonCompartmentEnter()
+		ForeverDruid_OnAddonCompartmentLeave()
+		ForeverDruid_OnAddonCompartmentClick()
+	end)
+	check(ok, "bound keys and the addon compartment do nothing, without errors")
+	noErrors(W, "no errors")
+end
+inert("warlock on Forever", function(W)
+	W.state.class = "WARLOCK"
+end)
+inert("druid on another client", function()
+	WOW_PROJECT_ID = 1
+end)
+
+do
+	local W, ns = fresh(function(W)
+		W.state.class = nil -- the client can't name the class while files load
+	end)
+	section("class unknown at load, not a druid at login: nothing starts")
+	W.state.class = "WARLOCK"
+	login(W)
+	W.Advance(6)
+	check(ns.supported and not ns.modules.manabar.initialized, "loaded, but no part was started")
+	noErrors(W, "no errors")
 end
 
 ---------------------------------------------------------------------------

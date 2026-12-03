@@ -10,7 +10,8 @@ Updates that only change existing files are fine with `/reload`.
 
 - Check Forever Druid is ticked in the AddOns list at character select, and "Load out of date
   AddOns" isn't needed (it's built for interface 16001).
-- Forever Druid only switches its HUD on for druids. On other classes, `/fd probe` still works.
+- Forever Druid only loads on a druid on WoW Forever. On any other class or client nothing is
+  loaded at all, and `/fd` says so.
 - The HUD hides while you're mounted, dead, on a taxi or in a vehicle. Mounted hiding can be turned
   off under "Hide while mounted".
 - Type `/fd status` to see which parts are on.

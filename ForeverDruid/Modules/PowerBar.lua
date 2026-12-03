@@ -4,13 +4,14 @@
 -- the secret value and draws it, and the maximum is readable.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("powerbar", {})
 
-local POWER = (Enum and Enum.PowerType) or {}
-local ENERGY = POWER.Energy or 3
-local RAGE = POWER.Rage or 1
+local ENERGY, RAGE = Enum.PowerType.Energy, Enum.PowerType.Rage
 
 local KINDS = {
 	cat = { power = ENERGY, token = "ENERGY", color = { 1, 0.85, 0.1 } },
@@ -68,9 +69,8 @@ function M:Update()
 	local kind = self:Kind() or KINDS.cat
 	local cfg = ns.ModuleConfig("powerbar")
 	local value = UnitPower("player", kind.power) -- secret on Forever; only widgets see it
-	local smooth = cfg.smooth and Enum and Enum.StatusBarInterpolation
-	if smooth then
-		self.bar:SetValue(value, smooth.ExponentialEaseOut)
+	if cfg.smooth then
+		self.bar:SetValue(value, Enum.StatusBarInterpolation.ExponentialEaseOut)
 	else
 		self.bar:SetValue(value)
 	end

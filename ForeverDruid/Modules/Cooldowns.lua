@@ -4,6 +4,9 @@
 -- even when the underlying numbers are secret in combat (probe: 0 failures on 1.60.1.70790).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = ns.RegisterModule("cooldowns", {})
@@ -24,10 +27,10 @@ M.ROLES = { "cat", "bear", "balance", "healer", "feral", "caster" }
 
 local buttons = {}
 M.buttons = buttons
-M.stats = { durationCalls = 0, durationFailures = 0, legacyCalls = 0 }
+M.stats = { durationCalls = 0, durationFailures = 0 }
 
 local function ShowTooltip(button)
-	if button.spellID and GameTooltip then
+	if button.spellID then
 		GameTooltip:SetOwner(button, "ANCHOR_TOP")
 		GameTooltip:SetSpellByID(button.spellID)
 		GameTooltip:Show()
@@ -35,9 +38,7 @@ local function ShowTooltip(button)
 end
 
 local function HideTooltip()
-	if GameTooltip then
-		GameTooltip:Hide()
-	end
+	GameTooltip:Hide()
 end
 
 local function CreateButton(parent, size)
@@ -64,39 +65,24 @@ local function ClearCooldown(button)
 	button.cooldown:Clear()
 end
 
--- Applies the spell's cooldown to the button's Cooldown frame without reading the numbers.
+local function SetFromDuration(button)
+	local duration = C_Spell.GetSpellCooldownDuration(button.spellID, true) -- ignore the GCD
+	button.fdTouched = GetTime()
+	if duration then
+		button.cooldown:SetCooldownFromDurationObject(duration, true)
+	else
+		ClearCooldown(button)
+	end
+end
+
+-- Applies the spell's cooldown to the button's Cooldown frame without reading the numbers. If the
+-- client refuses, the icon keeps what it showed and the probe counts the failure.
 function M.ApplyCooldown(button)
-	local spellID = button.spellID
-	local cooldown = button.cooldown
-	if C_Spell.GetSpellCooldownDuration and cooldown.SetCooldownFromDurationObject then
-		M.stats.durationCalls = M.stats.durationCalls + 1
-		local ok, err = pcall(function()
-			local duration = C_Spell.GetSpellCooldownDuration(spellID, true) -- ignore the GCD
-			button.fdTouched = GetTime()
-			if duration then
-				cooldown:SetCooldownFromDurationObject(duration, true)
-			else
-				ClearCooldown(button)
-			end
-		end)
-		if ok then
-			return
-		end
+	M.stats.durationCalls = M.stats.durationCalls + 1
+	local ok, err = pcall(SetFromDuration, button)
+	if not ok then
 		M.stats.durationFailures = M.stats.durationFailures + 1
 		M.stats.lastError = tostring(err)
-	end
-	-- Fallback: classic start/duration, only usable while the values are readable.
-	M.stats.legacyCalls = M.stats.legacyCalls + 1
-	local info = C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(spellID)
-	if ns.IsSecret(info) or type(info) ~= "table" then
-		return
-	end
-	local start, length = ns.Readable(info.startTime), ns.Readable(info.duration)
-	if start and length and length > 1.5 then
-		button.fdTouched = GetTime()
-		cooldown:SetCooldown(start, length)
-	elseif start and length then
-		ClearCooldown(button)
 	end
 end
 
@@ -109,8 +95,12 @@ function M:Init()
 			self:UpdateCooldowns()
 		end
 	end
-	ns.On("SPELL_UPDATE_COOLDOWN", Update)
-	ns.On("SPELL_UPDATE_CHARGES", Update)
+	-- One cast raises these several times in the same frame: draw once, on the next frame.
+	local function QueueUpdate()
+		ns.Debounce("cooldowns", 0, Update)
+	end
+	ns.On("SPELL_UPDATE_COOLDOWN", QueueUpdate)
+	ns.On("SPELL_UPDATE_CHARGES", QueueUpdate)
 	C_Timer.NewTicker(0.25, function()
 		if self.enabled and self.anchor:IsVisible() then
 			self:UpdateTints()
@@ -125,8 +115,16 @@ function M:Init()
 	ns.Listen("FD_ROLE_CHANGED", Rebuild)
 	ns.Listen("FD_SPELLS_CHANGED", Rebuild)
 	ns.Listen("FD_LOCK_CHANGED", Rebuild)
-	ns.On("PLAYER_REGEN_DISABLED", Rebuild)
-	ns.On("PLAYER_REGEN_ENABLED", Rebuild)
+	-- Combat only changes which spells are listed when the row hides out of combat.
+	local function CombatChanged()
+		if ns.ModuleConfig("cooldowns").hideOutOfCombat then
+			Rebuild()
+		else
+			Update()
+		end
+	end
+	ns.On("PLAYER_REGEN_DISABLED", CombatChanged)
+	ns.On("PLAYER_REGEN_ENABLED", CombatChanged)
 end
 
 -- User-added spell names for a role (plus the "all" list).

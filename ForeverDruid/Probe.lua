@@ -6,6 +6,9 @@
 -- session. Manual: /fd probe.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 local MAX_SNAPSHOTS = 12
 

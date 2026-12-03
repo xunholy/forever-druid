@@ -6,6 +6,9 @@
 -- a live Forever spellbook (1.60.1.70790).
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 
 local SPELLS = {
 	-- Forms
@@ -105,9 +108,6 @@ local passive = {} -- lower-case spell name -> true for passive spellbook entrie
 local nameCache = {}
 
 local function GetSpellNameSafe(spellID)
-	if not (C_Spell and C_Spell.GetSpellName) then
-		return nil
-	end
 	local ok, name = pcall(C_Spell.GetSpellName, spellID)
 	if ok and not ns.IsSecret(name) and name then
 		return name
@@ -194,11 +194,9 @@ function ns.KnownSpellByName(name)
 end
 
 function ns.SpellIcon(spellID)
-	if C_Spell and C_Spell.GetSpellTexture then
-		local ok, icon = pcall(C_Spell.GetSpellTexture, spellID)
-		if ok and not ns.IsSecret(icon) and icon then
-			return icon
-		end
+	local ok, icon = pcall(C_Spell.GetSpellTexture, spellID)
+	if ok and not ns.IsSecret(icon) and icon then
+		return icon
 	end
 	return 134400 -- question mark
 end
@@ -223,21 +221,17 @@ end
 function ns.ScanSpellbook()
 	wipe(known)
 	wipe(passive)
-	if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines) then
-		return
-	end
-	local bank = (Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player) or 0
-	local spellType = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.Spell
+	local bank = Enum.SpellBookSpellBank.Player
+	local spellType = Enum.SpellBookItemType.Spell
 	for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
 		local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
 		if info then
 			for slot = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
 				local item = C_SpellBook.GetSpellBookItemInfo(slot, bank)
 				-- With "Show all spell ranks" the book lists old ranks too: keep only the highest.
-				local lowRank = C_SpellBook.IsSpellBookItemLowRank
-					and ns.SafeReadable(C_SpellBook.IsSpellBookItemLowRank, slot, bank) == true
+				local lowRank = ns.SafeReadable(C_SpellBook.IsSpellBookItemLowRank, slot, bank) == true
 				if item and item.spellID and item.name and not item.isOffSpec and not lowRank
-					and (spellType == nil or item.itemType == spellType) then
+					and item.itemType == spellType then
 					known[strlower(item.name)] = item.spellID
 					if ns.Readable(item.isPassive) == true then
 						passive[strlower(item.name)] = true
@@ -268,26 +262,24 @@ ns.On("PLAYER_LEVEL_UP", QueueScan)
 -- spellIDs may contain nils (e.g. an unknown rank); every slot up to maxn is tried.
 function ns.FindPlayerAura(spellIDs, name)
 	local restricted = false
-	if C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then
-		local count = 0
-		for index in pairs(spellIDs) do
-			if type(index) == "number" and index > count then
-				count = index
-			end
+	local count = 0
+	for index in pairs(spellIDs) do
+		if type(index) == "number" and index > count then
+			count = index
 		end
-		for i = 1, count do
-			local spellID = spellIDs[i]
-			if spellID then
-				local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
-				if not ok or ns.IsSecret(aura) then
-					restricted = true
-				elseif aura ~= nil then
-					return aura, false
-				end
+	end
+	for i = 1, count do
+		local spellID = spellIDs[i]
+		if spellID then
+			local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spellID)
+			if not ok or ns.IsSecret(aura) then
+				restricted = true
+			elseif aura ~= nil then
+				return aura, false
 			end
 		end
 	end
-	if name and C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
+	if name then
 		local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
 		if not ok or ns.IsSecret(aura) then
 			restricted = true

@@ -6,6 +6,9 @@
 -- The addon menu entry (minimap addon compartment) opens the same quick menu.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local button
@@ -290,9 +293,6 @@ end
 ---------------------------------------------------------------------------
 
 function ns.ShowPieceTooltip(anchor)
-	if not GameTooltip then
-		return
-	end
 	local key = anchor.fdKey
 	GameTooltip:SetOwner(anchor, "ANCHOR_RIGHT")
 	GameTooltip:SetText(L[ns.MODULE_TITLES and ns.MODULE_TITLES[key] or key] or key, 1, 0.82, 0)
@@ -341,13 +341,7 @@ function ns.BuildPieceMenu(root, key)
 end
 
 function ns.OpenPieceMenu(anchor)
-	if GameTooltip then
-		GameTooltip:Hide()
-	end
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		ns.OpenModuleSettings(anchor.fdKey)
-		return
-	end
+	GameTooltip:Hide()
 	MenuUtil.CreateContextMenu(anchor, function(_, root)
 		local ok, err = pcall(ns.BuildPieceMenu, root, anchor.fdKey)
 		if not ok then
@@ -357,10 +351,6 @@ function ns.OpenPieceMenu(anchor)
 end
 
 function ns.OpenQuickMenu(owner)
-	if not (MenuUtil and MenuUtil.CreateContextMenu) then
-		ns.OpenOptions()
-		return
-	end
 	MenuUtil.CreateContextMenu(owner or UIParent, function(_, root)
 		local ok, err = pcall(ns.BuildQuickMenu, root)
 		if not ok then
@@ -405,9 +395,6 @@ local function CursorAngle()
 end
 
 local function ShowTooltip(owner)
-	if not GameTooltip then
-		return
-	end
 	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
 	GameTooltip:SetText(ns.DISPLAY_NAME .. " " .. ns.VERSION)
 	GameTooltip:AddLine(L["Left-click: quick settings"], 1, 1, 1)
@@ -424,7 +411,7 @@ function ns.LauncherClick(owner, mouseButton)
 		if ns.SetUnlocked(not ns.db.unlocked) then
 			ns.Print(ns.db.unlocked and L["unlocked: drag any green box to move the whole HUD, shift-drag one to give it its own spot, then /fd lock"] or L["locked"])
 		end
-	elseif IsShiftKeyDown and IsShiftKeyDown() then
+	elseif IsShiftKeyDown() then
 		ns.OpenOptions()
 	else
 		ns.OpenQuickMenu(owner)
@@ -462,14 +449,10 @@ local function CreateButton()
 	end)
 	button:SetScript("OnEnter", ShowTooltip)
 	button:SetScript("OnLeave", function()
-		if GameTooltip then
-			GameTooltip:Hide()
-		end
+		GameTooltip:Hide()
 	end)
 	button:SetScript("OnDragStart", function(self)
-		if GameTooltip then
-			GameTooltip:Hide()
-		end
+		GameTooltip:Hide()
 		self:SetScript("OnUpdate", function()
 			local angle = CursorAngle()
 			if angle then
@@ -496,10 +479,6 @@ function ns.SetMinimapButtonShown(shown)
 end
 
 ns.Listen("FD_LOGIN", function()
-	-- Other classes keep only /fd probe; no icon cluttering their minimap.
-	if not ns.isDruid or not Minimap then
-		return
-	end
 	local ok, err = pcall(ns.SetMinimapButtonShown, not ns.db.minimap.hide)
 	if not ok then
 		ns.ReportError(err)

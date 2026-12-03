@@ -7,6 +7,9 @@
 -- Macros need nothing: "/cast <spell>" always uses the highest rank.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 local M = {}
@@ -29,21 +32,16 @@ end
 -- Reads only; safe to call any time.
 function M.Plan()
 	local plan = {}
-	if not (GetActionInfo and C_Spell and C_Spell.GetSpellName) then
-		return plan
-	end
 	local keep = Config().keep
 	for slot = 1, MAX_SLOTS do
 		local kind, id = GetActionInfo(slot)
 		if not ns.IsSecret(kind) and kind == "spell" and not ns.IsSecret(id) and type(id) == "number" then
-			local highest = C_ActionBar and C_ActionBar.IsHighestSpellRank
-				and ns.SafeReadable(C_ActionBar.IsHighestSpellRank, id)
+			local highest = ns.SafeReadable(C_ActionBar.IsHighestSpellRank, id)
 			if highest ~= true then
 				local name = ns.SafeReadable(C_Spell.GetSpellName, id)
 				local best = type(name) == "string" and ns.KnownSpellByName(name)
 				-- Only ever move up: the replacement must itself be your highest rank.
-				local bestIsTop = not (C_ActionBar and C_ActionBar.IsHighestSpellRank)
-					or ns.SafeReadable(C_ActionBar.IsHighestSpellRank, best) == true
+				local bestIsTop = best and ns.SafeReadable(C_ActionBar.IsHighestSpellRank, best) == true
 				if best and best ~= id and bestIsTop and not keep[strlower(name)] then
 					plan[#plan + 1] = { slot = slot, from = id, to = best, name = name }
 				end
@@ -54,14 +52,11 @@ function M.Plan()
 end
 
 local function CursorBusy()
-	return GetCursorInfo and GetCursorInfo() ~= nil
+	return GetCursorInfo() ~= nil
 end
 
 -- Applies the plan. Out of combat only, and never while you're dragging something.
 function M.Upgrade(quiet)
-	if not ns.isDruid then
-		return 0
-	end
 	if InCombatLockdown() or CursorBusy() then
 		pending = true
 		M.stats.deferred = M.stats.deferred + 1
@@ -115,7 +110,7 @@ function M.Upgrade(quiet)
 end
 
 local function Queue()
-	if ns.isDruid and ns.db and Config().auto then
+	if ns.db and Config().auto then
 		ns.Debounce("ranks", 1.5, M.Upgrade)
 	end
 end

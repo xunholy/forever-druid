@@ -27,7 +27,7 @@ explanation. The [commands page](commands.md) lists the slash commands.
 
 On your first login Forever Druid asks **how you play**: levelling, Feral damage, tank, healer or
 Balance. Your choice switches on the parts that matter for it and off the rest, sets your
-caster-form role and (if you leave the box ticked) creates the matching macros. Then a short tour
+caster-form role and (if you tick the box) creates the matching macros. Then a short tour
 shows where things are. Change your mind any time: **Play style** in the minimap menu, **Choose how
 you play...** in the settings, or `/fd style`.
 
@@ -262,9 +262,10 @@ reagent to the amounts you set, only what you can afford.
 
 ## Macros
 
-Turn on **Create and update my druid macros** on the Macros settings page, in the quick menu, or
-with `/fd macros on`. Forever Druid writes "FD ..." macros into your macro slots
-for the spells you know, and adds more as you learn them:
+Macros are opt-in: nothing is written until you turn on **Create and update my druid macros** (on
+the Macros settings page, in the quick menu, or with `/fd macros on`) and tick the macros you want.
+Forever Druid then writes those "FD ..." macros into your macro slots once you know their spells,
+and keeps them up to date:
 
 Each is named "FD " plus the spell it casts, in full where that fits the game's 16-character limit
 (FD Mark, FD Roots and FD Swift Heal are the short ones). Macros that combine spells are named
@@ -274,21 +275,21 @@ for what the button is for: FD Survival, FD Travel, FD Ravage Opener.
 |---|---|
 | FD Rejuvenation, FD Regrowth, FD Healing Touch | Heal your mouseover, friendly target or yourself. Hold Shift on FD Rejuvenation for Swiftmend |
 | FD Mark, FD Thorns, FD Innervate | Buff your mouseover, friendly target or yourself without changing target. Hold Shift on FD Mark for Gift of the Wild |
-| FD Rebirth | Bring back your dead mouseover or target: Rebirth in combat, Revive out of it |
+| FD Rebirth | Bring back your dead mouseover or target: Rebirth in combat, Revive out of it. Only drops your form when there's someone dead to cast on |
 | FD Maul, FD Claw | The ability plus auto-attack |
 | FD Faerie Fire | Faerie Fire on your mouseover or target, the Feral version in Cat and Bear Form |
 | FD Roots, FD Hibernate | Crowd control your mouseover or target; hold Shift for your focus |
 | FD Cat Form, FD Bear Form | Into that form from caster or the other form, in one press; never takes you out of it |
 | FD Powershift | Leave Cat Form and shift straight back in (Furor's energy); won't break Prowl |
 | FD Reshift | Powershift whatever form you're in: Cat back into Cat, Bear back into Bear |
-| FD Bear Rejuv | Keep pressing: out of Bear Form, Rejuvenation on you (or your mouseover), back into Bear Form |
+| FD Bear Rejuv | Out of Bear Form, Rejuvenation on you (or your mouseover), back into Bear Form, on one key. Stop once you're a bear again: another press starts over |
 | FD Prowl | Tap: off your mount and into Cat Form. Tap: Prowl. Tap while prowling: leave Prowl, staying in Cat Form |
 | FD Ravage Opener | Cat Form, then Prowl, then Ravage from stealth, then Shred (Claw before you learn it) |
 | FD Barkskin | Barkskin in any form (Forever lets you cast it shifted) |
 | FD Swift Heal | Nature's Swiftness into an instant Healing Touch |
 
-These start off. Tick the ones you want, or pick a play style under "How do you play?" and it ticks
-the ones that suit it. The Macros page groups them (Healing, Forms and travel, Cat Form, Bear Form
+Every macro starts unticked, these and the ones above. Tick the ones you want, or pick a play style
+under "How do you play?" with its macro box ticked and it ticks the ones that suit it. The Macros page groups them (Healing, Forms and travel, Cat Form, Bear Form
 and so on).
 
 **Account or character slots.** The game has 120 general macro slots shared by every character on

@@ -1,6 +1,9 @@
 -- First-login welcome, "What's new" after an update, and the confirmation popup other files use.
 
 local _, ns = ...
+if not ns.supported then
+	return
+end
 local L = ns.L
 
 ---------------------------------------------------------------------------
@@ -291,7 +294,7 @@ function ns.ShowPlaystyle(thenTour)
 		chooser.body:SetText(L["Pick the closest; it only decides which parts of the HUD are on. You can change any of it later, or pick again from the minimap menu."]) -- luacheck: no max line length
 		local macros = CreateFrame("CheckButton", nil, chooser, "UICheckButtonTemplate")
 		macros:SetPoint("BOTTOMLEFT", 14, 12)
-		macros:SetChecked(true)
+		macros:SetChecked(false) -- macros are opt-in
 		local macroText = chooser:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 		macroText:SetPoint("LEFT", macros, "RIGHT", 2, 0)
 		macroText:SetText(L["Also create the matching druid macros"])
@@ -382,9 +385,6 @@ local function ShowPending()
 end
 
 ns.Listen("FD_LOGIN", function()
-	if not ns.isDruid then
-		return
-	end
 	-- Read before Core records this version as seen.
 	local previous = ns.global.lastVersion
 	if not previous then
