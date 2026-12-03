@@ -1,87 +1,110 @@
-<img src="docs/icon.png" alt="Forever Druid icon: a dark cat with glowing eyes and a leaf on its brow under a crescent moon" width="128" align="right">
+<p align="center">
+  <img src="docs/icon.png" alt="Forever Druid icon: a dark cat with glowing eyes and a leaf on its brow under a crescent moon" width="128">
+</p>
 
-# Forever Druid
+<h1 align="center">Forever Druid</h1>
 
-A druid addon for **World of Warcraft: Forever** (client 1.60, interface 16001). One addon in place
-of the usual stack of druid add-ons: a mana bar for your forms, energy and combo points, cooldowns,
-procs, your DoTs and HoTs, buff reminders, powershifting help, macros and click-to-heal party
-frames. It's built around what Forever's client actually lets addons see, which is less than
-Classic allowed, and it leaves out anything Forever can't support.
+<h3 align="center">One druid addon for World of Warcraft: Forever, in place of the usual stack</h3>
 
-It changes with your form. Shift into Cat Form and the column under your character becomes energy,
-combo points and your bleeds; Bear Form swaps in rage and your tanking cooldowns;
-caster form shows healing or Balance cooldowns, depending on your talents or the role you pick.
+<p align="center">A HUD that changes with your form: mana in Cat and Bear Form, energy, rage, your bleeds and HoTs.<br>
+Built around what Forever's client lets addons read, which is less than Classic allowed.</p>
 
-> **Status:** 0.9.0, in active development and playtesting on Forever's launch client. Everything is
-> covered by an automated test suite against a model of the client, but a lot of it is newer than
-> any real play session. See [what's confirmed in game](docs/forever-restrictions.md#confirmed-in-game).
+<p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.9.0-7b5fd0" alt="Version 0.9.0"></a>
+  <a href="docs/forever-restrictions.md"><img src="https://img.shields.io/badge/WoW_Forever-interface_16001-c2572b" alt="WoW Forever, interface 16001"></a>
+  <a href="docs/guide.md"><img src="https://img.shields.io/badge/class-druid_only-ff7d0a" alt="Class: druid only"></a>
+  <a href="#licence"><img src="https://img.shields.io/badge/licence-Apache--2.0-3f6fd1" alt="Licence: Apache-2.0"></a>
+</p>
 
-## What's in it
+<p align="center">
+  <a href="#install"><b>Install</b></a>&emsp;
+  <a href="docs/guide.md"><b>Player&nbsp;guide</b></a>&emsp;
+  <a href="docs/commands.md"><b>Commands</b></a>&emsp;
+  <a href="docs/troubleshooting.md"><b>Troubleshooting</b></a>&emsp;
+  <a href="CHANGELOG.md"><b>Changelog</b></a>
+</p>
 
-**In Cat Form.** Energy bar and five combo pips that turn red at five. Shift pips showing how many
-powershifts your mana still covers, and a "Powershift" cue when energy is low and the shift is
-affordable (with Furor). Your Rake and Rip on the target with timers, and "Let it bleed -
-next target" when a bleeding mob is nearly dead.
+> [!NOTE]
+> **In playtesting on Forever's launch client.** Everything is covered by an automated test suite
+> against a model of the client, but a lot of it is newer than any real play session. See
+> [what's confirmed in game](docs/forever-restrictions.md#confirmed-in-game).
 
-**In Bear Form.** Rage bar, Enrage, Bash, Frenzied Regeneration and Feral Charge on the cooldown
-row, "Losing aggro!" when a mob turns to someone else in a group, "Growl missed" when a taunt
-doesn't take, and a dimmed icon when Demoralizing Roar or Faerie Fire is missing from your target.
+Forever Druid loads only on a druid on WoW Forever. On any other class or game version it loads
+nothing.
 
-**Healing and Balance.** A HoT tracker with your HoTs on each party member, a Rebirth hint when someone
-dies and an Innervate hint when a healer runs low. Optional click-to-heal party frames where you
-choose what each click casts. Clearcasting and Nature's Grace alerts, a five-second-rule bar, and
-Moonfire and Insect Swarm upkeep warnings for Balance.
+## Features
 
-**Everywhere.**
-- A cooldown row for your current role that flashes when something comes back and tints itself
-  when a spell is out of range, unusable or short on mana, rage or energy
-- Click-to-cast reminders for Mark of the Wild, Thorns, low reagents and (for Skyborne) your ley
-  line, plus trainer visits, unspent talent points and the Bear and Cat Form class quests
-- Druid macros written for you and kept up to date as you learn spells, and action bars kept on
-  your highest spell ranks
-- Item tooltips that turn every stat into what it does for you (Cat and Bear attack power, crit, hit
-  and dodge chance, health, armor, mana, spell crit, healing), compared with what you're wearing
-- Aggro radius on enemy nameplates: a dot and the estimated radius (`22y`) that turn red when you're
-  inside it, and that learn each mob's real radius from the ones that pull you
-- Optional reagent restock at vendors, and an optional click-to-shift form bar
+### In Cat Form
 
-Everything is arranged from a minimap button: drag the whole HUD, pull pieces out, turn parts on
-and off, change size and fading. Profiles can be shared as a text string.
+- **Energy and combo points.** An energy bar and five pips that turn red at five.
+- **Powershifting.** Pips show how many shifts your mana still covers, and a cue appears when
+  energy is low and the shift is affordable.
+- **Your bleeds.** Rake and Rip on the target with timers, and a hint to move on when a bleeding
+  mob is nearly dead.
+
+### In Bear Form
+
+- **Rage and tanking cooldowns.** Enrage, Bash, Frenzied Regeneration and Feral Charge in one row.
+- **Aggro warnings.** "Losing aggro!" when a mob turns to someone else, and "Growl missed" when a
+  taunt doesn't take.
+- **Missing debuffs.** A dimmed icon when Demoralizing Roar or Faerie Fire is off your target.
+
+### Healing and Balance
+
+- **HoT tracker.** Your HoTs on each party member, with optional click-to-heal frames.
+- **Hints.** Rebirth when someone dies, Innervate when a healer runs low.
+- **Procs and upkeep.** Clearcasting and Nature's Grace alerts, a five-second-rule bar, and
+  Moonfire and Insect Swarm warnings.
+
+### In every form
+
+- **Mana while shifted.** A mana bar that stays visible in Cat and Bear Form.
+- **Aggro radius.** A marker on enemy nameplates that turns red when you're inside a mob's
+  radius, and learns each mob's real radius from the ones that pull you.
+- **Reminders.** Click-to-cast icons for Mark of the Wild and Thorns, plus low reagents, trainer
+  visits and unspent talent points.
+- **Tooltips.** Item stats turned into what they do for you in each form, compared with what
+  you're wearing.
+- **Macros, if you want them.** 47 druid macros kept up to date as you learn spells. Every one is
+  off until you tick it.
 
 ## Install
 
 1. Download the latest `ForeverDruid-*.zip` from [Releases](../../releases).
 2. Extract the `ForeverDruid` folder into `World of Warcraft/_forever_/Interface/AddOns/`.
-3. Start the game (a `/reload` isn't enough for a first install) and tick Forever Druid in the AddOns
-   list at character select.
+3. Start the game and tick Forever Druid in the AddOns list at character select. A `/reload`
+   isn't enough for a first install.
 
-On your first login Forever Druid asks how you play (levelling, Feral, tank, healer or Balance) and
-sets itself up for it, then a short tour shows where things are. After that: click the cat icon on your minimap for
-quick settings, right-click it to move things, shift-click it for everything else.
+On your first login it asks how you play (levelling, Feral, tank, healer or Balance) and sets
+itself up for that.
 
-**Turn off overlapping addons.** Forever Druid replaces druid mana bars and combo bars. Rotation
-helpers such as MaxDps don't work on Forever's client: they error constantly on hidden values, and
-Forever doesn't offer Blizzard's own rotation helper either.
+## Using it
+
+| Do this | To |
+|---|---|
+| Click the cat icon on the minimap | Open quick settings |
+| Right-click it | Unlock the HUD and drag things |
+| Shift-click it, or type `/fd config` | Open every setting |
+| Type `/fd` | List the commands |
+
+Turn off other druid mana bars and combo bars, which Forever Druid replaces. Rotation helpers such
+as MaxDps don't work on Forever's client.
 
 ## Documentation
 
-| | |
-|---|---|
-| [Player guide](docs/guide.md) | Every feature, what it shows and how to set it up |
-| [Commands and key bindings](docs/commands.md) | All `/fd` commands |
-| [How it works on Forever](docs/forever-restrictions.md) | What the client hides from addons, how Forever Druid works around it, and what can't be done |
-| [Troubleshooting](docs/troubleshooting.md) | When something doesn't show, and how to report a bug |
-| [Development](docs/development.md) | Code layout, the test stub, rules for working with hidden values |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+- [Player guide](docs/guide.md): every feature, what it shows and how to set it up
+- [Commands and key bindings](docs/commands.md): all `/fd` commands
+- [How it works on Forever](docs/forever-restrictions.md): what the client hides from addons, and
+  what can't be done
+- [Troubleshooting](docs/troubleshooting.md): when something doesn't show, and how to report a bug
+- [Development](docs/development.md): code layout, tests, and rules for working with hidden values
 
 ## Reporting a problem
 
-Open an [issue](../../issues/new/choose) with what you saw and, if you can, two files from
-`_forever_/WTF/Account/<your account>/SavedVariables/`: `ForeverDruid.lua` (your settings plus the
-probe, a record of what the client let the addon read) and `!BugGrabber.lua` if you use BugSack.
-Both name your characters and realm; [Troubleshooting](docs/troubleshooting.md#reporting-a-bug)
-explains what's in them and what to blank out before posting.
+Open an [issue](../../issues/new/choose) with what you saw.
+[Troubleshooting](docs/troubleshooting.md#reporting-a-bug) lists the two files that help, and what
+to blank out before posting, since they name your characters and realm.
 
-## License
+## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
