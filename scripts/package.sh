@@ -16,6 +16,9 @@ trap 'rm -rf "$stage"' EXIT
 
 cp -r ForeverDruid "$stage/ForeverDruid"
 cp LICENSE NOTICE CHANGELOG.md "$stage/ForeverDruid/"
+# Development-only files: the same block the release packager strips from the TOC.
+sed -i '/^#@do-not-package@/,/^#@end-do-not-package@/d' "$stage/ForeverDruid/ForeverDruid.toc"
+rm -f "$stage/ForeverDruid/Probe.lua"
 mkdir -p dist
 rm -f "dist/ForeverDruid-$version.zip"
 (cd "$stage" && zip -qr "$repo/dist/ForeverDruid-$version.zip" ForeverDruid)

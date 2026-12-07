@@ -31,7 +31,9 @@ Modules\Alerts.lua
 Modules\Party.lua
 Modules\Powershift.lua
 Modules\AggroRadius.lua
+#@do-not-package@
 Probe.lua
+#@end-do-not-package@
 Onboarding.lua
 Share.lua
 MacroList.lua

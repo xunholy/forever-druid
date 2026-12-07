@@ -14,3 +14,4 @@ ignore:
   - README.md
   - docs
   - CONTRIBUTING.md
+  - ForeverDruid/Probe.lua

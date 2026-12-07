@@ -516,3 +516,32 @@ do
 	W2.Fire("PLAYER_REGEN_ENABLED")
 	noErrors(W2, "no errors")
 end
+
+---------------------------------------------------------------------------
+do
+	section("release build: packaged without the probe")
+	package.loaded.wow_stub = nil
+	ForeverDruidCharDB, ForeverDruidProbe, ForeverDruidDB = nil, nil, nil
+	local W = require("wow_stub")
+	local ns = W.LoadAddon("ForeverDruid", "ForeverDruid", true)
+	login(W)
+	W.Advance(5)
+	check(ns.TakeSnapshot == nil and ns.capabilities == nil, "the probe isn't loaded")
+	W.state.form = 1
+	W.Fire("UPDATE_SHAPESHIFT_FORM")
+	W.Fire("PLAYER_REGEN_DISABLED")
+	W.state.inCombat = true
+	W.Advance(3)
+	W.state.inCombat = false
+	W.Fire("PLAYER_REGEN_ENABLED")
+	W.Advance(3)
+	check(ForeverDruidProbe == nil or ForeverDruidProbe.snapshots == nil, "no snapshots are recorded")
+	W.Slash("probe")
+	check(W.printed[#W.printed]:find("isn't part of this build", 1, true), "/fd probe says it's a development tool")
+	W.Slash("status")
+	W.Slash("help")
+	local help = table.concat(W.printed, "\n")
+	check(not help:find("/fd probe", 1, true), "help doesn't list it")
+	check(W.ShowOptionsPanel(), "the settings build without the Diagnostics section")
+	noErrors(W, "no errors")
+end

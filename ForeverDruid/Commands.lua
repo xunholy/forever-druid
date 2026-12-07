@@ -27,7 +27,7 @@ local function Help()
 	local function Line(text)
 		ns.Print("  " .. text)
 	end
-	ns.Print(L["commands:"] .. " |cffaaaaaa(" .. L["/fd <part> opens that part's settings, e.g. /fd heal"] .. ")|r")
+	ns.Print(L["commands:"] .. " |cffaaaaaa(" .. L["/fd <part> opens that part's settings, e.g. /fd mana"] .. ")|r")
 	ns.Print("|cffffd100" .. L["Everyday"] .. "|r")
 	Line("/fd config - " .. L["all settings"] .. "   /fd style - " .. L["choose how you play"])
 	Line("/fd unlock | lock - " .. L["move the HUD"] .. "   /fd reset - " .. L["default positions"])
@@ -42,7 +42,7 @@ local function Help()
 	ns.Print("|cffffd100" .. L["Profiles and help"] .. "|r")
 	Line("/fd profile [list | use | copy | reset | delete | export | import]")
 	Line("/fd pulls [reset] - " .. L["what the aggro radius has learned from your pulls"])
-	Line("/fd tour   /fd whatsnew   /fd probe")
+	Line("/fd tour   /fd whatsnew" .. (ns.TakeSnapshot and "   /fd probe" or ""))
 end
 
 -- Words that open a part's settings page: the part's key or a friendlier alias.
@@ -288,7 +288,12 @@ SlashCmdList.FOREVERDRUID = function(input)
 	elseif command == "status" then
 		Status()
 	elseif command == "probe" then
-		ns.PrintSnapshot(ns.TakeSnapshot("manual"))
+		-- The probe is a development tool, left out of release builds.
+		if ns.TakeSnapshot then
+			ns.PrintSnapshot(ns.TakeSnapshot("manual"))
+		else
+			ns.Print(L["the probe isn't part of this build: it comes with the development version"])
+		end
 	elseif command == "pulls" then
 		if rest and strlower(strtrim(rest)) == "reset" then
 			ns.aggro.Forget()
