@@ -446,6 +446,9 @@ function Description:Selected()
 	return self.isSelected and self.isSelected() and true or false
 end
 
+MinimalSliderWithSteppersMixin = { Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 },
+	Event = { OnValueChanged = "OnValueChanged" } }
+
 MenuUtil = {}
 function MenuUtil.CreateContextMenu(owner, generator)
 	local root = NewDescription("root")
@@ -472,6 +475,49 @@ function CreateFrame(kind, name, parent, template)
 		rawset(f, "Show", function(self)
 			show(self)
 			W.UpdateHeaders()
+		end)
+	end
+	if template == "MinimalSliderWithSteppersTemplate" then
+		-- Blizzard_SharedXML/Shared/Slider/MinimalSlider.lua: Init sets the range, SetValue fires
+		-- OnValueChanged to registered callbacks (callback(owner, value)) and formats the labels.
+		W.sliders = W.sliders or {}
+		W.sliders[#W.sliders + 1] = f
+		f.Slider = NewObject("Slider", f)
+		rawset(f, "Init", function(self, value, minValue, maxValue, steps, formatters)
+			assert(type(steps) == "number" and steps > 0, "slider steps")
+			self._min, self._max, self._steps, self._formatters, self._value = minValue, maxValue, steps, formatters, value
+		end)
+		rawset(f, "RegisterCallback", function(self, event, fn, owner)
+			assert(event == MinimalSliderWithSteppersMixin.Event.OnValueChanged, "slider event")
+			self._callback, self._owner = fn, owner
+		end)
+		rawset(f, "SetValue", function(self, value)
+			assert(type(value) == "number", "slider value must be a number")
+			self._value = math.max(self._min, math.min(self._max, value))
+			self._label = self._formatters[MinimalSliderWithSteppersMixin.Label.Right](self._value)
+			if self._callback then
+				self._callback(self._owner, self._value)
+			end
+		end)
+	end
+	if template == "WowStyle1DropdownTemplate" then
+		-- Blizzard_Menu/DropdownButton.lua: SetupMenu keeps the generator, GenerateMenu rebuilds the
+		-- description (which is what updates the text on the button).
+		W.dropdowns = W.dropdowns or {}
+		W.dropdowns[#W.dropdowns + 1] = f
+		rawset(f, "SetupMenu", function(self, generator)
+			self._generator = generator
+			self:GenerateMenu()
+		end)
+		rawset(f, "GenerateMenu", function(self)
+			self.menu = NewDescription("root")
+			self._generator(self, self.menu)
+			self._text = nil
+			for _, child in ipairs(self.menu.children) do
+				if child:Selected() then
+					self._text = child.text
+				end
+			end
 		end)
 	end
 	if template == "InputScrollFrameTemplate" then
@@ -1674,12 +1720,18 @@ function W.ShowOptionsPanel()
 	return shown > 0, shown
 end
 
-function W.LoadAddon(dir, name)
+-- packaged = true loads it as a release build does: without the TOC's do-not-package block.
+function W.LoadAddon(dir, name, packaged)
 	local ns = {}
 	local toc = assert(io.open(dir .. "/" .. name .. ".toc"))
+	local skipping = false
 	for raw in toc:lines() do
 		local line = raw:gsub("\r", "")
-		if line ~= "" and not line:match("^##") and not line:match("^Libs\\") then
+		if line:match("^#@do%-not%-package@") then
+			skipping = packaged and true or false
+		elseif line:match("^#@end%-do%-not%-package@") then
+			skipping = false
+		elseif not skipping and line ~= "" and not line:match("^#") and not line:match("^Libs\\") then
 			local path = dir .. "/" .. line:gsub("\\", "/")
 			local chunk = assert(loadfile(path))
 			chunk(name, ns)

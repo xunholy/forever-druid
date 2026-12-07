@@ -29,7 +29,7 @@ read_globals = {
 	"GetSpellCritChanceFromStat", "MANA_PER_INTELLECT", "UnitHPPerStamina", "UnitStat",
 	"C_AddOns", "C_Container", "C_CurveUtil", "C_Item", "C_RestrictedActions", "C_Secrets", "C_Spell", "C_SpellBook",
 	"C_SpecializationInfo", "C_ClassTalents", "C_Timer", "C_Traits", "C_UnitAuras", "C_AddOnProfiler", "C_Texture",
-	"CreateFrame", "CreateColor", "UIParent", "GameTooltip", "Minimap", "MenuUtil", "Settings", "Enum",
+	"CreateFrame", "CreateColor", "UIParent", "GameTooltip", "Minimap", "MenuUtil", "MinimalSliderWithSteppersMixin", "Settings", "Enum",
 	"GetTime", "GetRealmName", "GetBuildInfo", "GetCursorPosition", "GetMinimapShape",
 	"GetShapeshiftForm", "GetShapeshiftFormInfo", "GetNumShapeshiftForms", "GetComboPoints",
 	"GetSpellCooldown", "GetSpellInfo", "GetSpellTexture", "GetFramerate",

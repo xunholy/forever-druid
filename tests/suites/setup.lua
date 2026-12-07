@@ -326,3 +326,58 @@ do
 	W.Slash("combo")
 	noErrors(W, "no errors from the leftover settings")
 end
+
+---------------------------------------------------------------------------
+do
+	section("settings widgets: the game's slider and dropdown")
+	local W, ns = fresh()
+	login(W)
+	W.Advance(5)
+	check(W.ShowOptionsPanel(), "the settings build")
+	check(#W.sliders > 10 and #W.dropdowns > 3, "sliders and dropdowns are the game's own templates ("
+		.. #W.sliders .. " sliders, " .. #W.dropdowns .. " dropdowns)")
+	local bad = 0
+	for _, slider in ipairs(W.sliders) do
+		if type(slider._value) ~= "number" or slider._value < slider._min or slider._value > slider._max or not slider._label then
+			bad = bad + 1
+		end
+	end
+	check(bad == 0, "every slider shows its setting, inside its range, with the value beside it")
+	local unnamed = 0
+	for _, dropdown in ipairs(W.dropdowns) do
+		if type(dropdown._text) ~= "string" or dropdown._text == "" then
+			unnamed = unnamed + 1
+		end
+	end
+	check(unnamed == 0, "every dropdown shows the current choice")
+
+	-- Showing the pages again must not write anything; moving a slider must.
+	local before = ns.db.modules.manabar.width
+	ns.db.modules.manabar.width = 123
+	W.ShowOptionsPanel()
+	check(ns.db.modules.manabar.width == 123, "refreshing the page doesn't write a setting back")
+	ns.db.modules.manabar.width = before
+	local moved
+	for _, slider in ipairs(W.sliders) do
+		if not moved and slider._min == 80 and slider._max == 400 then
+			moved = slider
+		end
+	end
+	moved:SetValue(200)
+	local m = ns.db.modules
+	check((m.manabar.width == 200 or m.powerbar.width == 200 or m.fsr.width == 200) and moved._label == "200",
+		"dragging a bar width slider saves it")
+
+	-- Picking from a dropdown saves, and the button shows the new choice after a refresh.
+	local role
+	for _, dropdown in ipairs(W.dropdowns) do
+		if dropdown.menu:Find("healer") and dropdown.menu:Find("balance") then
+			role = dropdown
+		end
+	end
+	check(role ~= nil and role._text == "auto", "the caster-form role dropdown shows auto")
+	role.menu:Find("healer"):Click()
+	W.ShowOptionsPanel()
+	check(ns.db.role == "healer" and role._text == "healer", "choosing Healer saves it and shows it")
+	noErrors(W, "no errors")
+end

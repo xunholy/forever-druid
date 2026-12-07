@@ -35,8 +35,6 @@ end
 local Builder = {}
 Builder.__index = Builder
 
-local widgetCount = 0
-
 local function NewBuilder(content)
 	return setmetatable({ content = content, y = -16, refreshers = {} }, Builder)
 end
@@ -103,40 +101,35 @@ function Builder:Check(label, get, set, tip)
 	return check
 end
 
+-- The slider the game's own settings use (the old OptionsSliderTemplate is in Blizzard's
+-- DeprecatedTemplates.xml): steppers at each end and the value on the right.
 function Builder:Slider(label, minValue, maxValue, step, get, set, tip)
-	widgetCount = widgetCount + 1
-	local name = "ForeverDruidOptionsSlider" .. widgetCount
-	local slider = CreateFrame("Slider", name, self.content, "OptionsSliderTemplate")
-	slider:SetPoint("TOPLEFT", 24, self.y - 14)
-	slider:SetWidth(240)
-	slider:SetMinMaxValues(minValue, maxValue)
-	slider:SetValueStep(step)
-	slider:SetObeyStepOnDrag(true)
-	local low, high, title = _G[name .. "Low"], _G[name .. "High"], _G[name .. "Text"]
-	if low then
-		low:SetText(tostring(minValue))
+	local title = self.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	title:SetPoint("TOPLEFT", 24, self.y - 10)
+	title:SetWidth(190)
+	title:SetJustifyH("LEFT")
+	title:SetText(label)
+	local slider = CreateFrame("Frame", nil, self.content, "MinimalSliderWithSteppersTemplate")
+	slider:SetPoint("TOPLEFT", 220, self.y)
+	slider:SetWidth(250)
+	local function Shown(value)
+		return step < 1 and ("%.2f"):format(value) or tostring(math.floor(value + 0.5))
 	end
-	if high then
-		high:SetText(tostring(maxValue))
-	end
-	local function Label(value)
-		if title then
-			title:SetText(("%s: %s"):format(label, step < 1 and ("%.2f"):format(value) or tostring(math.floor(value + 0.5))))
-		end
-	end
-	slider:SetScript("OnValueChanged", function(_, value, userInput)
-		Label(value)
-		if userInput then
+	slider:Init(minValue, minValue, maxValue, (maxValue - minValue) / step, { [MinimalSliderWithSteppersMixin.Label.Right] = Shown })
+	-- SetValue from a refresh fires the same event as a drag, so only a change made by hand is saved.
+	local refreshing = false
+	slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+		if not refreshing then
 			set(value)
 		end
-	end)
+	end, slider)
 	Tip(slider, label, tip)
 	self.refreshers[#self.refreshers + 1] = function()
-		local value = get()
-		slider:SetValue(value)
-		Label(value)
+		refreshing = true
+		slider:SetValue(get())
+		refreshing = false
 	end
-	self.y = self.y - 46
+	self.y = self.y - 44
 	return slider
 end
 
@@ -151,29 +144,32 @@ function Builder:Button(label, width, onClick, tip)
 	return button
 end
 
+-- A choice from a short list, as the game's own dropdown. display(value) names a value; without
+-- it the value itself is the text.
 function Builder:Cycle(label, values, get, set, tip, display)
-	local button = CreateFrame("Button", nil, self.content, "UIPanelButtonTemplate")
-	button:SetSize(display and 300 or 220, 22)
-	button:SetPoint("TOPLEFT", 20, self.y)
-	local function Render()
-		local value = get()
-		button:SetText(("%s: %s"):format(label, display and display(value) or L[value]))
-	end
-	button:SetScript("OnClick", function()
-		local current = get()
-		local index = 1
-		for i, value in ipairs(values) do
-			if value == current then
-				index = i % #values + 1
-			end
+	local title = self.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	title:SetPoint("TOPLEFT", 24, self.y - 6)
+	title:SetWidth(190)
+	title:SetJustifyH("LEFT")
+	title:SetText(label)
+	local dropdown = CreateFrame("DropdownButton", nil, self.content, "WowStyle1DropdownTemplate")
+	dropdown:SetPoint("TOPLEFT", 220, self.y)
+	dropdown:SetWidth(display and 300 or 220)
+	dropdown:SetupMenu(function(_, root)
+		for _, value in ipairs(values) do
+			root:CreateRadio(display and display(value) or L[value], function()
+				return get() == value
+			end, function()
+				set(value)
+			end)
 		end
-		set(values[index])
-		Render()
 	end)
-	Tip(button, label, tip)
-	self.refreshers[#self.refreshers + 1] = Render
-	self.y = self.y - 28
-	return button
+	Tip(dropdown, label, tip)
+	self.refreshers[#self.refreshers + 1] = function()
+		dropdown:GenerateMenu()
+	end
+	self.y = self.y - 32
+	return dropdown
 end
 
 function Builder:Refresh()
@@ -505,15 +501,18 @@ local function MainPage()
 	end)
 	b:Note(L["Key bindings for unlock, quick settings and this panel are under Key Bindings > AddOns > Forever Druid."])
 
-	b:Header(L["Diagnostics"])
-	b:Check(L["Record probe snapshots automatically"], function()
-		return ns.db.probe.auto
-	end, function(value)
-		ns.db.probe.auto = value
-	end, L["At login and at the start of your first fight, saves what the game lets addons see. Helps tune Forever Druid to Forever."])
-	b:Button(L["Take a snapshot now"], 180, function()
-		ns.PrintSnapshot(ns.TakeSnapshot("manual"))
-	end)
+	-- The probe is a development tool, left out of release builds.
+	if ns.TakeSnapshot then
+		b:Header(L["Diagnostics"])
+		b:Check(L["Record probe snapshots automatically"], function()
+			return ns.db.probe.auto
+		end, function(value)
+			ns.db.probe.auto = value
+		end, L["At login and at the start of your first fight, saves what the game lets addons see. Helps tune Forever Druid to Forever."])
+		b:Button(L["Take a snapshot now"], 180, function()
+			ns.PrintSnapshot(ns.TakeSnapshot("manual"))
+		end)
+	end
 	Finish(b)
 	return panel
 end
