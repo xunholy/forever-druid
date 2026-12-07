@@ -36,7 +36,7 @@ nothing.
 
 ### In Cat Form
 
-- **Energy and combo points.** An energy bar and five pips that turn red at five.
+- **Energy.** An energy bar under your character. Combo points stay on the game's own display.
 - **Powershifting.** Pips show how many shifts your mana still covers, and a cue appears when
   energy is low and the shift is affordable.
 - **Your bleeds.** Rake and Rip on the target with timers, and a hint to move on when a bleeding
@@ -51,7 +51,7 @@ nothing.
 
 ### Healing and Balance
 
-- **HoT tracker.** Your HoTs on each party member, with optional click-to-heal frames.
+- **HoT tracker.** Your HoTs on each party member.
 - **Hints.** Rebirth when someone dies, Innervate when a healer runs low.
 - **Procs and upkeep.** Clearcasting and Nature's Grace alerts, a five-second-rule bar, and
   Moonfire and Insect Swarm warnings.
@@ -62,7 +62,7 @@ nothing.
 - **Aggro radius.** A marker on enemy nameplates that turns red when you're inside a mob's
   radius, and learns each mob's real radius from the ones that pull you.
 - **Reminders.** Click-to-cast icons for Mark of the Wild and Thorns, plus low reagents, trainer
-  visits and unspent talent points.
+  visits and unspent talent points. Optionally for party members missing a buff.
 - **Tooltips.** Item stats turned into what they do for you in each form, compared with what
   you're wearing.
 - **Macros, if you want them.** 47 druid macros kept up to date as you learn spells. Every one is
@@ -87,7 +87,7 @@ itself up for that.
 | Shift-click it, or type `/fd config` | Open every setting |
 | Type `/fd` | List the commands |
 
-Turn off other druid mana bars and combo bars, which Forever Druid replaces. Rotation helpers such
+Turn off other druid mana bars, which Forever Druid replaces. Rotation helpers such
 as MaxDps don't work on Forever's client.
 
 ## Documentation

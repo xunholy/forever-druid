@@ -9,7 +9,7 @@ mistyped command suggests the closest one.
 |---|---|
 | `/fd config` | Open the settings (Options > AddOns > Forever Druid) |
 | `/fd style` | Choose how you play (levelling, Feral, tank, healer, Balance) |
-| `/fd <part>` | Open that part's settings, e.g. `/fd heal`, `/fd macros`, `/fd cooldowns`, `/fd energy` |
+| `/fd <part>` | Open that part's settings, e.g. `/fd mana`, `/fd macros`, `/fd cooldowns`, `/fd energy` |
 | `/fd unlock` / `/fd lock` | Unlock the HUD to move it, lock it again (not in combat) |
 | `/fd reset` | Every piece back to its default place and back in the column |
 | `/fd grid` | Alignment grid while unlocked, on or off |
@@ -26,8 +26,8 @@ mistyped command suggests the closest one.
 | `/fd toggle <part>` | Turn one part on or off |
 
 Part names for `/fd toggle`: `manabar`, `powerbar`, `fsr` (five-second rule),
-`combopoints`, `powershift`, `cooldowns`, `buffs`, `targetauras`, `reminders`, `alerts`,
-`party`, `healframes`, `formbar`.
+`powershift`, `cooldowns`, `buffs`, `targetauras`, `reminders`, `alerts`, `party`,
+`aggroradius`.
 
 ## Cooldowns
 
@@ -72,7 +72,7 @@ Part names for `/fd toggle`: `manabar`, `powerbar`, `fsr` (five-second rule),
 
 | Command | Does |
 |---|---|
-| `/fd probe` | Record a snapshot of what the client lets the addon read, and print a summary. Saved on `/reload` or logout |
+| `/fd probe` | Development version only (not in release downloads): record a snapshot of what the client lets the addon read, and print a summary. Saved on `/reload` or logout |
 | `/fd pulls` | What the aggro radius has learned: pulls logged, mobs measured, your measured base radius, and anything the client hid |
 | `/fd pulls reset` | Clear the pull log and every radius learned from it |
 

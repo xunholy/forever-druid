@@ -20,7 +20,7 @@ Updates that only change existing files are fine with `/reload`.
 
 | Row | Usual reason |
 |---|---|
-| Combo points | Only in Cat Form unless you untick "Only in Cat Form". |
+| Combo points | The game draws these, on your target's portrait. Forever Druid has no pips of its own. |
 | Mana bar | Only in Cat and Bear Form unless "Show in every form" is on. |
 | Shift pips / Powershift | Cat and Bear Form only. The cue also needs the Furor talent and only shows in combat. |
 | Buffs & procs | Buffs gained mid-fight appear when the fight ends (Forever hides buffs from addons in combat). |
@@ -49,11 +49,6 @@ runs it immediately and says if it's waiting. Spells you've kept downranked (`/f
 alone. Buttons from other action bar addons are included as long as they use the game's action
 slots.
 
-## Click-to-heal frames don't respond to a click
-
-Clicks are set up out of combat. If you changed a click mid-fight, it applies when the fight ends.
-Spells you haven't learned are skipped. "Target them" only works on left and right click.
-
 ## Something errors
 
 Install [BugSack](https://www.curseforge.com/wow/addons/bugsack) to capture errors, then report
@@ -72,8 +67,8 @@ Open an issue with:
 
 ### What's in those files
 
-- **`ForeverDruid.lua`** holds your settings profiles (keyed by character name and realm) and
-  the [probe](#the-probe-file).
+- **`ForeverDruid.lua`** holds your settings profiles (keyed by character name and realm), the
+  aggro radius pull log and, on the development version, the [probe](#the-probe-file).
 - **`!BugGrabber.lua`** holds error messages from every addon, with file paths and stack traces.
 
 Neither contains your password or account details. They do name your characters and realm. Feel
@@ -81,7 +76,9 @@ free to replace those with placeholders before posting.
 
 ### The probe file
 
-The probe records what the client let Forever Druid read: a snapshot at login, one shortly after
+The probe is a development tool. It isn't in the release download: to run it, install the
+`ForeverDruid` folder from the source repository instead. It records what the client let Forever
+Druid read: a snapshot at login, one shortly after
 your first fight, and one each time you run `/fd probe`. Each snapshot holds:
 
 - **Character:** client version, your class, race, level, form, role and talent points per tree.
@@ -90,4 +87,4 @@ your first fight, and one each time you run `/fd probe`. Each snapshot holds:
 - **Inventory and counters:** reagent counts, your spellbook (out of combat), per-feature counters
   and Forever Druid's CPU use.
 
-Turn automatic snapshots off under Diagnostics.
+Turn automatic snapshots off under Diagnostics (shown only when the probe is installed).

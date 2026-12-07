@@ -2,7 +2,21 @@
 
 ## Unreleased
 
+**New**
+- Reminders for your party (off by default; Reminders settings): an icon for each party member
+  in sight without Mark of the Wild, and for a tank without Thorns. Click it to cast on them.
+  Out of combat only, and it says nothing when the game hides their buffs.
+
+**Removed**
+- Combo point pips, the click-to-heal frames and the form bar. The game has its own: combo points
+  on your target's portrait, click bindings for its unit frames (in the Keybindings options), and
+  the stance bar. Settings you had for these are ignored.
+- The probe (`/fd probe` and the Diagnostics settings) is no longer in the release download. It's
+  a development tool and still runs from a source checkout.
+
 **Changed**
+- Sliders and dropdowns in the settings are the game's current ones. The old slider came from a
+  template Blizzard has marked deprecated; the choices that used to cycle on a click are menus.
 - Forever Druid now loads only on a druid on WoW Forever. On any other class, or on another
   version of the game, nothing is loaded: no frames, no events, no saved data. `/fd` says why.
   `/fd probe` no longer works on other classes.
@@ -24,6 +38,7 @@
   version is too long for a macro, which happens with long spell names in some languages: they
   fall back to the one spell. A macro with no shorter version now says "too long for a macro in
   this language" on the Macros page instead of "not created yet".
+- The aggro radius could raise an error if the game hid a nameplate from addons.
 - FD Bear Rejuv's description said to keep pressing. One press too many starts it over and
   takes you out of Bear Form again, so it now says to stop once you're a bear.
 

@@ -95,10 +95,9 @@ From probe snapshots and bug logs on the launch client:
 - proc alerts
 - the aggro and Growl warnings
 - missing-debuff icons
-- the heal frames
 
 The probe records each of these, so the next round of fixes comes from real data. If you play a
-druid on Forever, sharing your probe file helps; see [reporting a bug](troubleshooting.md#reporting-a-bug).
+druid on Forever and run the development version, sharing your probe file helps; see [reporting a bug](troubleshooting.md#reporting-a-bug).
 
 ## Where the facts come from
 

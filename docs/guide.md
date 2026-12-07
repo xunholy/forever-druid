@@ -19,7 +19,6 @@ explanation. The [commands page](commands.md) lists the slash commands.
 - [Macros](#macros)
 - [Highest spell ranks](#highest-spell-ranks)
 - [Item tooltips](#item-tooltips)
-- [Form bar](#form-bar)
 - [Profiles and sharing](#profiles-and-sharing)
 - [Look and feel](#look-and-feel)
 
@@ -33,7 +32,7 @@ you play...** in the settings, or `/fd style`.
 
 The main settings page opens with **At a glance**: every part with an on/off box, a one-line status
 ("learning in Cat Form", "not offered by this client", "7 created") and a button to its own page.
-`/fd <part>` jumps straight to a part's page, for example `/fd heal` or `/fd macros`.
+`/fd <part>` jumps straight to a part's page, for example `/fd mana` or `/fd macros`.
 
 ## The HUD column
 
@@ -45,7 +44,6 @@ The combat HUD forms one centred column under your character. From top to bottom
 | Energy / rage | Cat Form (energy) and Bear Form (rage) |
 | Mana bar | Cat and Bear Form (caster form already has Blizzard's) |
 | Five-second rule | Always, as a thin row; fills after you spend mana |
-| Combo points | Cat Form |
 | Shift pips | Cat and Bear Form |
 | Cooldowns | Always (optionally only in combat) |
 | Buffs & procs | Whenever one of them is up |
@@ -87,7 +85,8 @@ with `/fd minimap`.
 bar can display it). Forever's energy refills continuously rather than in two-second ticks, so
 there's no tick to time.
 
-**Combo points.** Five pips; all turn red at five.
+**Combo points** are the game's own: on your target's portrait, and on the personal resource
+display if you use it. Forever Druid doesn't draw a second set.
 
 **Shift pips and the Powershift cue.** One pip per shift back into Cat Form your mana covers (up to
 five). With the **Furor** talent, a "Powershift" cue appears in combat when your energy is at or
@@ -223,22 +222,9 @@ they stay up while you're mounted. Druids only, like the rest of Forever Druid.
 Rebirth icon appears next to someone who's dead, and an Innervate icon fades in next to a healer
 under about a third of their mana. Their mana is hidden from the addon; the game applies the fade.
 
-**Click-to-heal frames** (off by default, on with the Healer play style; or turn on from their
-settings page or the quick menu's "HUD parts"). You and your party as click-to-heal bars with health, your HoTs and an out-of-range
-shade. Choose what each click casts:
-
-| Click | Default |
-|---|---|
-| Left | Rejuvenation |
-| Right | Regrowth |
-| Middle | Nothing |
-| Shift + left | Healing Touch |
-| Shift + right | Remove Curse |
-
-"Target them" is available on left and right click. Spells you haven't learned are skipped. All
-five frames are prepared out of combat, so someone joining mid-fight can be clicked straight away;
-click settings you change in combat apply when it ends. Move the frames with the buttons on their
-settings page.
+**Click-to-heal** is the game's own. The click-binding button in the game's Keybindings options
+sets what each click casts on a unit frame, and Edit Mode has a raid-style option for the party
+frames if you want bars with your HoTs on them. Forever Druid no longer has heal frames of its own.
 
 ## Reminders and levelling
 
@@ -247,6 +233,9 @@ Out of combat, icons above your character for:
 - missing **Mark of the Wild**, **Thorns** (in Bear Form by default; or always, or never), and
   **Omen of Clarity** where it's a castable buff (on Forever it isn't)
 - low **Rebirth seeds** or **Gift of the Wild reagents**
+- **party buffs** (off by default): each party member in sight without Mark of the Wild, and a
+  tank without Thorns. Click the icon to cast it on them. It says nothing when the game hides
+  their buffs
 - **Skyborne:** not attuned to a ley line (click to Read Leyline)
 - a **trainer visit** after each even level, until you open a druid trainer
 - **unspent talent points**
@@ -381,11 +370,6 @@ character sheet uses, so they follow your level. Forever sometimes hides those r
 then the tooltip shows the stat itself instead, such as `Agility +6`. Lines that are zero on both
 items are left out. Turn it all off under **Druid values in item tooltips**. The verdict counts
 lines; it doesn't weigh one stat against another.
-
-## Form bar
-
-Off by default. A row of your forms next to the HUD: click to shift, the current form is lit, and
-each shows its mana cost. It's rebuilt out of combat when you learn a form.
 
 ## Profiles and sharing
 

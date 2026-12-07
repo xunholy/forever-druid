@@ -61,7 +61,7 @@ by the tests.
 
 ## Combat lockdown
 
-Secure frames (click-to-cast reminders, the form bar, heal frames) and their ancestors can't be
+Secure frames (click-to-cast reminders, the FD Reshift button) and their ancestors can't be
 shown, hidden, moved, re-attributed or created by addon code in combat. `PLAYER_REGEN_DISABLED`
 fires just before `InCombatLockdown()` turns true, which is the last moment to hide secure buttons.
 `ns.InCombat()` is true from that event on. Code that changes secure frames checks
@@ -82,7 +82,7 @@ The `.toc` load order is the dependency order:
 | `Widgets.lua` | The shared icon widget and its styles, usable/range tints, the ready pulse, preview samples |
 | `AggroData.lua` | `ns.aggro`: aggro radius estimate, Forever's detect-range auras, the pull log in `ForeverDruidProbe.aggro` and learning from it. `Modules/AggroRadius.lua` draws it on nameplates |
 | `Modules/*.lua` | One file per HUD part, each registered with `ns.RegisterModule` |
-| `Probe.lua` | Snapshots of what the client exposes, capability checks, CPU use |
+| `Probe.lua` | Snapshots of what the client exposes, capability checks, CPU use. Development only: it sits in the TOC's `#@do-not-package@` block and release zips leave it out, so nothing else may depend on it being loaded |
 | `Onboarding.lua` | Welcome tour, What's new (`ns.RELEASE_NOTES`), confirmation popups, windows |
 | `Share.lua` | Profile export/import: serializer, base64, a data-only parser, import validation |
 | `MacroList.lua` | The FD macros: names, spells needed, text and page groups |
@@ -93,6 +93,21 @@ The `.toc` load order is the dependency order:
 | `Commands.lua` | Slash commands (`/fd ...`) and key bindings |
 | `Options.lua` | The settings pages |
 | `MinimapButton.lua` | Minimap button and quick settings menu |
+
+### What the game already does
+
+Before adding a HUD part, or when Forever's interface changes, check whether the client now does
+the job. Paths are in the Forever interface source (`Gethe/wow-ui-source`, branch `forever`,
+commit `d9c22e3`).
+
+| Part | Decision | Why |
+|---|---|---|
+| Combo points | Removed | The client draws druid combo points on the target portrait (`Blizzard_UnitFrame/Camelot/ComboFrame.lua:14-32`, reading `GetComboPoints` at `:101`) and has a druid bar for the personal resource display (`Blizzard_UnitFrame/Camelot/DruidComboPointBar.xml:4`, used at `Blizzard_PersonalResourceDisplay/Camelot/Blizzard_PersonalResourceDisplay.lua:11`) |
+| Click-to-heal frames | Removed | Click bindings are in the client: the button in the Keybindings settings (`Blizzard_SettingsDefinitions_Frame/Mainline/KeybindingsOverrides.lua:38-45`, not overridden by `Camelot/KeybindingsOverrides.lua`), executed for any secure unit button (`Blizzard_FrameXML/SecureTemplates.lua:844-853`), with `C_ClickBindings` in Forever's API docs. Raid-style party frames are an Edit Mode setting (`Blizzard_EditMode/Shared/EditModeSettingDisplayInfo.lua:224`) |
+| Form bar | Removed | The client's stance bar lists your forms from `GetNumShapeshiftForms` (`Blizzard_ActionBar/Shared/StanceBar.lua:30-31`). Ours only added the mana cost, which the mana bar's shift marker and the Powershift pips already show |
+| Cooldowns, Buffs | Kept | The client's Cooldown Manager is on for Forever (`Blizzard_SettingsDefinitions_Frame/Camelot/InterfaceOverrides.lua:52-54`), but what it lists comes from game data the interface source doesn't show, and it doesn't switch rows by form. Check it in game before removing these |
+| Alerts | Kept | Nothing in the client warns before you lose aggro in Bear Form or when a Growl misses. Its spoken aggro alert (`Blizzard_CombatAudioAlerts/Blizzard_CombatAudioAlertManager.lua:1267-1270`) fires once you're targeted |
+| HoT tracker (Party) | Kept | The party frames show buffs, but not a per-member row of your own HoTs with timers, or the Rebirth and Innervate hints |
 
 ### Modules
 
