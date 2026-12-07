@@ -381,3 +381,75 @@ do
 	check(ns.db.role == "healer" and role._text == "healer", "choosing Healer saves it and shows it")
 	noErrors(W, "no errors")
 end
+
+---------------------------------------------------------------------------
+do
+	section("reminders: party members missing Mark of the Wild, Thorns on the tank")
+	local W, ns = fresh()
+	W.state.party = {
+		party1 = { name = "Tankard", class = "WARRIOR", role = "TANK" },
+		party2 = { name = "Healbot", class = "PRIEST", role = "HEALER", buffs = { ["Mark of the Wild"] = true } },
+		party3 = { name = "Faraway", class = "MAGE", role = "DAMAGER", far = true },
+		party4 = { name = "Deadman", class = "ROGUE", role = "DAMAGER", dead = true },
+	}
+	W.state.auras["Mark of the Wild"] = { spellId = 5232 }
+	W.state.auras["Thorns"] = { spellId = 782 }
+	login(W)
+	W.Advance(5)
+	local rem = ns.modules.reminders
+	local function Ids()
+		local ids = {}
+		for _, item in ipairs(rem.active) do
+			if item.unit then -- only the party ones; your own reminders share the row
+				ids[#ids + 1] = item.id
+			end
+		end
+		table.sort(ids)
+		return table.concat(ids, ",")
+	end
+	check(ns.db.modules.reminders.partyBuffs == false and Ids() == "", "off by default: nothing about the party")
+
+	ns.db.modules.reminders.partyBuffs = true
+	W.Fire("GROUP_ROSTER_UPDATE")
+	W.Advance(1)
+	check(Ids() == "markOfTheWild:Tankard,thorns:Tankard",
+		"on: Mark and Thorns for the tank; not the buffed healer, the one out of sight or the dead one (" .. Ids() .. ")")
+	local button
+	for i = 1, 4 do
+		local f = _G["ForeverDruidReminder" .. i]
+		if f and f:IsShown() and f.fdItem and f.fdItem.id == "markOfTheWild:Tankard" then
+			button = f
+		end
+	end
+	check(button and button:GetAttribute("type") == "spell" and button:GetAttribute("spell") == "Mark of the Wild"
+		and button:GetAttribute("unit") == "party1", "clicking it casts Mark of the Wild on that member")
+
+	W.state.party.party1.buffs = { ["Mark of the Wild"] = true, ["Thorns"] = true }
+	W.Fire("UNIT_AURA", "party1", {})
+	W.Advance(1)
+	check(Ids() == "", "buffing them clears both")
+	W.state.party.party3.far = nil
+	W.Fire("UNIT_AURA", "party3", {})
+	W.Advance(1)
+	check(Ids() == "markOfTheWild:Faraway", "a member who comes into sight is noticed")
+
+	-- Hidden auras: say nothing rather than guess.
+	W.state.secretAuras = true
+	W.Fire("UNIT_AURA", "party3", {})
+	W.Advance(1)
+	check(Ids() == "", "when the game hides auras there's no reminder")
+	W.state.secretAuras = false
+
+	-- Never during a fight.
+	W.Fire("PLAYER_REGEN_DISABLED")
+	W.state.inCombat = true
+	W.Fire("UNIT_AURA", "party3", {})
+	W.Advance(1)
+	check(#W.blocked == 0, "nothing secure is touched in combat")
+	W.state.inCombat = false
+	W.Fire("PLAYER_REGEN_ENABLED")
+	W.Advance(1)
+	check(Ids() == "markOfTheWild:Faraway", "back after the fight")
+	W.ShowOptionsPanel()
+	noErrors(W, "no errors")
+end

@@ -21,6 +21,47 @@ local function HasBuff(key)
 	return aura ~= nil or restricted
 end
 
+-- Party members: there, alive, online and close enough to see.
+local function Reachable(unit)
+	return ns.SafeReadable(UnitExists, unit) == true and ns.SafeReadable(UnitIsDeadOrGhost, unit) == false
+		and ns.SafeReadable(UnitIsConnected, unit) == true and ns.SafeReadable(UnitIsVisible, unit) == true
+end
+
+-- Whether a party member has the buff. Also true when the game won't say: never nag on a guess.
+local function MemberHas(unit, key)
+	local name = ns.SpellName(key)
+	if not name then
+		return true
+	end
+	local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, name, "HELPFUL")
+	return not ok or ns.IsSecret(aura) or aura ~= nil
+end
+
+-- Mark of the Wild for each party member without it, and Thorns for the tank. A click casts it
+-- on that member.
+local function PartyBuffs(list)
+	if ns.SafeReadable(IsInGroup) ~= true then
+		return
+	end
+	local mark = ns.IsCastable("markOfTheWild") and ns.SpellName("markOfTheWild")
+	local thorns = ns.IsCastable("thorns") and ns.SpellName("thorns")
+	for i = 1, 4 do
+		local unit = "party" .. i
+		if Reachable(unit) then
+			local who = ns.SafeReadable(UnitName, unit)
+			who = type(who) == "string" and who or unit
+			if mark and not MemberHas(unit, "markOfTheWild") and not MemberHas(unit, "giftOfTheWild") then
+				list[#list + 1] = { id = "markOfTheWild:" .. who, spellKey = "markOfTheWild", label = who, cast = mark, unit = unit,
+					tip = L["%s has no Mark of the Wild"]:format(who) }
+			end
+			if thorns and ns.SafeReadable(UnitGroupRolesAssigned, unit) == "TANK" and not MemberHas(unit, "thorns") then
+				list[#list + 1] = { id = "thorns:" .. who, spellKey = "thorns", label = who, cast = thorns, unit = unit,
+					tip = L["%s is tanking without Thorns"]:format(who) }
+			end
+		end
+	end
+end
+
 local function HasAttuned()
 	local aura, restricted = ns.FindPlayerAura({ ns.AuraID("attuned") }, ns.SpellName("attuned"))
 	return aura ~= nil or restricted
@@ -117,6 +158,9 @@ function M.Collect(cfg)
 	-- Only where Omen is a buff you cast. It can't be cast on Forever, so this must not nag there.
 	if cfg.omenOfClarity and ns.IsCastable("omenOfClarity") and not HasBuff("omenOfClarity") then
 		Add("omenOfClarity", L["Omen"], "omenOfClarity")
+	end
+	if cfg.partyBuffs then
+		PartyBuffs(list)
 	end
 	if cfg.reagents then
 		local threshold = cfg.reagentThreshold or 2
@@ -250,6 +294,16 @@ function M:Init()
 	end
 	ns.OnUnit("UNIT_AURA", "player", Queue)
 	ns.On("BAG_UPDATE_DELAYED", Queue)
+	-- Party buffs: only looked at when that reminder is on, and never during a fight.
+	local function PartyQueue()
+		if ns.db.modules.reminders.partyBuffs and not InCombatLockdown() then
+			Queue()
+		end
+	end
+	ns.On("GROUP_ROSTER_UPDATE", PartyQueue)
+	for i = 1, 4 do
+		ns.OnUnit("UNIT_AURA", "party" .. i, PartyQueue)
+	end
 	ns.On("PLAYER_REGEN_ENABLED", function()
 		if self.hideAfterCombat then
 			self.hideAfterCombat = nil
@@ -311,7 +365,7 @@ function M:Refresh()
 		frame.fdCast = cast
 		frame:SetAttribute("type", cast and "spell" or nil)
 		frame:SetAttribute("spell", cast)
-		frame:SetAttribute("unit", cast and "player" or nil)
+		frame:SetAttribute("unit", cast and (item.unit or "player") or nil)
 		frame:SetAttribute("type2", ATTRIBUTE_NOOP) -- right-click never casts: it dismisses
 		frame.fdItem = item.id and item or nil -- preview samples have no id: nothing to dismiss
 		frame:EnableMouse(not ns.db.unlocked)

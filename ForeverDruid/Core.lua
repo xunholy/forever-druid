@@ -289,7 +289,7 @@ ns.defaults = {
 			sound = false, margin = 10, threat = true, threatSolo = false },
 		reminders = {
 			enabled = true, scale = 1, size = 30, clickToCast = true,
-			markOfTheWild = true, thorns = false, thornsInBear = true, omenOfClarity = true,
+			markOfTheWild = true, thorns = false, thornsInBear = true, omenOfClarity = true, partyBuffs = false,
 			reagents = true, reagentThreshold = 2, attuned = true, trainer = true, formQuests = true, talents = true,
 		},
 	},

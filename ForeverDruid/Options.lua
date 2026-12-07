@@ -657,6 +657,9 @@ local MODULE_PAGES = {
 		s:Check(L["Omen of Clarity (only where it's a castable buff)"], ModuleGetter("reminders", "omenOfClarity"), ModuleSetter("reminders", "omenOfClarity"))
 		s:Check(L["Thorns (always)"], ModuleGetter("reminders", "thorns"), ModuleSetter("reminders", "thorns"))
 		s:Check(L["Thorns in Bear Form"], ModuleGetter("reminders", "thornsInBear"), ModuleSetter("reminders", "thornsInBear"))
+		s:Check(L["Party members missing Mark of the Wild, and Thorns on the tank"], ModuleGetter("reminders", "partyBuffs"),
+			ModuleSetter("reminders", "partyBuffs"),
+			L["In a party, out of combat: an icon for each member in sight without Mark of the Wild, and for a tank without Thorns. Click it to cast on them."])
 		s:Check(L["Low Rebirth / Gift of the Wild reagents"], ModuleGetter("reminders", "reagents"), ModuleSetter("reminders", "reagents"),
 			L["Warns when you have fewer than two of the reagent."])
 		s:Check(L["Skyborne: not attuned to a ley line"], ModuleGetter("reminders", "attuned"), ModuleSetter("reminders", "attuned"))

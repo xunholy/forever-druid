@@ -924,6 +924,14 @@ function UnitClass(unit)
 	end
 	return "Druid", S.class
 end
+function UnitIsConnected(unit)
+	local m = Member(unit)
+	return m ~= nil and not m.offline
+end
+function UnitIsVisible(unit)
+	local m = Member(unit)
+	return m ~= nil and not m.far
+end
 function UnitGroupRolesAssigned(unit)
 	local m = Member(unit)
 	return m and m.role or "NONE"
@@ -1413,9 +1421,14 @@ C_UnitAuras = {
 		end
 		return a
 	end,
-	GetAuraDataBySpellName = function(_, name)
+	GetAuraDataBySpellName = function(unit, name)
 		if S.secretAuras then
 			error("Auras cannot be accessed when secret")
+		end
+		local m = Member(unit)
+		if m then
+			-- Party members: W.state.party.party1.buffs = { ["Mark of the Wild"] = true }
+			return m.buffs and m.buffs[name] and { name = name, spellId = 1 } or nil
 		end
 		return AuraFor(name)
 	end,
