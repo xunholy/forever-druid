@@ -891,3 +891,66 @@ do
 	check(labels(rem.active)["Talents 2"], "back when you get another point")
 	noErrors(W, "no errors or blocked actions")
 end
+
+---------------------------------------------------------------------------
+do
+	section("working with the game's own: Cooldown Manager hand-off and Edit Mode")
+	local W, ns = fresh()
+	login(W)
+	W.Advance(5)
+	W.state.form = 1
+	W.Fire("UPDATE_SHAPESHIFT_FORM")
+	W.Advance(1)
+	local cd, buffs = ns.modules.cooldowns, ns.modules.buffs
+	check(ns.db.useCooldownManager == false and ns.db.editMode == false, "both are off by default")
+
+	-- The Cooldown Manager being on changes nothing until you ask for the hand-off.
+	W.cvars.cooldownViewerEnabled = true
+	W.Fire("CVAR_UPDATE", "cooldownViewerEnabled", "1")
+	W.Advance(1)
+	check(cd.enabled and buffs.enabled and ns.anchors.cooldowns:IsShown(), "Cooldown Manager on, hand-off off: our rows stay")
+
+	ns.db.useCooldownManager = true
+	ns.ApplyHandOff()
+	check(not cd.enabled and not buffs.enabled and not ns.anchors.cooldowns:IsShown(), "hand-off on: our cooldown and buff rows step aside")
+	check(ns.db.modules.cooldowns.enabled and ns.db.modules.buffs.enabled, "your own on/off setting for them is untouched")
+	check(ns.ModuleStatus("cooldowns"):find("Cooldown Manager", 1, true), "status says who has them")
+	check(ns.modules.powerbar.enabled and ns.anchors.powerbar:IsShown(), "the rest of the HUD is unaffected")
+
+	-- Turn the Cooldown Manager off in the game's settings: ours come back.
+	W.cvars.cooldownViewerEnabled = false
+	W.Fire("CVAR_UPDATE", "cooldownViewerEnabled", "0")
+	W.Advance(1)
+	check(cd.enabled and buffs.enabled and ns.anchors.cooldowns:IsShown(), "Cooldown Manager off: our rows return")
+	W.cvars.cooldownViewerEnabled = true
+	W.noCooldownViewer = true
+	ns.ApplyHandOff()
+	check(cd.enabled, "Cooldown Manager unavailable: our rows stay")
+	W.noCooldownViewer = nil
+	ns.ApplyHandOff()
+	check(not cd.enabled, "available again: handed off")
+
+	-- A row you switched off yourself stays off when the hand-off ends.
+	ns.SetModuleEnabled("buffs", false)
+	ns.db.useCooldownManager = false
+	ns.ApplyHandOff()
+	check(cd.enabled and not buffs.enabled, "ending the hand-off brings back only the rows you had on")
+	ns.SetModuleEnabled("buffs", true)
+
+	-- Edit Mode.
+	EventRegistry:TriggerEvent("EditMode.Enter")
+	check(not ns.db.unlocked, "Edit Mode opening does nothing unless you ask for it")
+	EventRegistry:TriggerEvent("EditMode.Exit")
+	ns.db.editMode = true
+	EventRegistry:TriggerEvent("EditMode.Enter")
+	check(ns.db.unlocked, "with the setting on, opening Edit Mode unlocks the HUD")
+	EventRegistry:TriggerEvent("EditMode.Exit")
+	check(not ns.db.unlocked, "closing it locks the HUD again")
+	W.Slash("unlock")
+	EventRegistry:TriggerEvent("EditMode.Enter")
+	EventRegistry:TriggerEvent("EditMode.Exit")
+	check(ns.db.unlocked, "a HUD you unlocked yourself stays unlocked when Edit Mode closes")
+	W.Slash("lock")
+	W.ShowOptionsPanel()
+	noErrors(W, "no errors")
+end

@@ -290,6 +290,9 @@ function ns.ModuleStatus(key)
 	if not (cfg and cfg.enabled) then
 		return "|cff808080" .. L["off"] .. "|r"
 	end
+	if ns.HandedOff(key) then
+		return "|cffaaaaaa" .. L["left to the game's Cooldown Manager"] .. "|r"
+	end
 	local note
 	if key == "powershift" then
 		note = ns.IsKnown("furor") and L["Furor found: cue active"] or L["pips only (the cue needs Furor)"]
@@ -412,6 +415,19 @@ local function MainPage()
 		ns.db.grid = value
 		ns.UpdateGrid()
 	end, L["Shows a grid with the screen centre marked while the HUD is unlocked."])
+
+	b:Header(L["Working with the game's own"])
+	b:Check(L["Unlock the HUD while Edit Mode is open"], function()
+		return ns.db.editMode
+	end, function(value)
+		ns.db.editMode = value
+	end, L["Opening the game's Edit Mode unlocks the HUD so you can place it with everything else. Closing Edit Mode locks it again."])
+	b:Check(L["Leave cooldowns and buffs to the Cooldown Manager"], function()
+		return ns.db.useCooldownManager
+	end, function(value)
+		ns.db.useCooldownManager = value
+		ns.ApplyHandOff()
+	end, L["While the game's Cooldown Manager is switched on, Forever Druid hides its own cooldown and buff rows. Turn it off and they come back."])
 
 	b:Header(L["Look"])
 	b:Cycle(L["Icon style"], ns.ICON_STYLES, function()

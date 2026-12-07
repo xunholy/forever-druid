@@ -446,6 +446,37 @@ function Description:Selected()
 	return self.isSelected and self.isSelected() and true or false
 end
 
+-- EventRegistry: callbacks get (owner, ...), as CallbackRegistryMixin calls them.
+EventRegistry = { callbacks = {} }
+function EventRegistry:RegisterCallback(event, fn, owner)
+	self.callbacks[event] = self.callbacks[event] or {}
+	table.insert(self.callbacks[event], { fn = fn, owner = owner })
+end
+function EventRegistry:TriggerEvent(event, ...)
+	for _, cb in ipairs(self.callbacks[event] or {}) do
+		local ok, err = pcall(cb.fn, cb.owner, ...)
+		if not ok then
+			W.errors[#W.errors + 1] = event .. ": " .. tostring(err)
+		end
+	end
+end
+-- CVars: W.cvars[name] = true/false. The Cooldown Manager is available on Forever unless
+-- W.noCooldownViewer is set.
+W.cvars = {}
+C_CVar = {
+	GetCVarBool = function(name)
+		return W.cvars[name] and true or false
+	end,
+}
+C_CooldownViewer = {
+	IsCooldownViewerAvailable = function()
+		if W.noCooldownViewer then
+			return false, "unavailable"
+		end
+		return true, ""
+	end,
+}
+
 MinimalSliderWithSteppersMixin = { Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 },
 	Event = { OnValueChanged = "OnValueChanged" } }
 

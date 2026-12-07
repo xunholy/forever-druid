@@ -257,6 +257,8 @@ ns.defaults = {
 	scale = 1.0,
 	fadeOutOfCombat = 1.0, -- alpha of the combat HUD when out of combat
 	hideWhenMounted = true,
+	editMode = false, -- unlock the HUD while the game's Edit Mode is open
+	useCooldownManager = false, -- hide our cooldown and buff rows while the game's Cooldown Manager is on
 	modules = {
 		manabar = {
 			enabled = true, scale = 1, width = 160, height = 10,
@@ -915,13 +917,29 @@ local function SafeCall(module, method)
 	end
 end
 
-function ns.SetModuleEnabled(key, enabled)
-	local module = ns.modules[key]
-	if not module then
+-- The game's Cooldown Manager (Blizzard_CooldownViewer) shows cooldowns and tracked buffs itself.
+-- With "useCooldownManager" on, these rows step aside while it's enabled, and come back when it
+-- isn't. Your own on/off setting for each row is left as it was.
+local HANDED_OFF = { cooldowns = true, buffs = true }
+
+function ns.CooldownManagerOn()
+	local ok, available = pcall(C_CooldownViewer.IsCooldownViewerAvailable)
+	if not ok or ns.IsSecret(available) or available ~= true then
 		return false
 	end
-	ns.db.modules[key].enabled = enabled and true or false
-	if enabled then
+	return ns.SafeReadable(C_CVar.GetCVarBool, "cooldownViewerEnabled") == true
+end
+
+function ns.HandedOff(key)
+	return HANDED_OFF[key] == true and ns.db.useCooldownManager == true and ns.CooldownManagerOn()
+end
+
+-- Starts or stops a module without touching its saved setting.
+local function SetRunning(module, on)
+	if on then
+		if module.enabled then
+			return
+		end
 		if not module.initialized then
 			module.initialized = true
 			SafeCall(module, "Init")
@@ -935,8 +953,50 @@ function ns.SetModuleEnabled(key, enabled)
 		module.enabled = false
 		SafeCall(module, "Disable")
 	end
+end
+
+function ns.SetModuleEnabled(key, enabled)
+	local module = ns.modules[key]
+	if not module then
+		return false
+	end
+	ns.db.modules[key].enabled = enabled and true or false
+	SetRunning(module, enabled and not ns.HandedOff(key))
 	return true
 end
+
+-- Re-checks the rows the Cooldown Manager can stand in for (the setting or the game's changed).
+function ns.ApplyHandOff()
+	for key in pairs(HANDED_OFF) do
+		local module, cfg = ns.modules[key], ns.db.modules[key]
+		if module and cfg then
+			SetRunning(module, cfg.enabled and not ns.HandedOff(key))
+		end
+	end
+	ns.LayoutStack()
+end
+ns.On("CVAR_UPDATE", function()
+	if ns.db and ns.db.useCooldownManager then
+		ns.Debounce("handoff", 0.2, ns.ApplyHandOff)
+	end
+end)
+
+-- With "editMode" on, opening the game's Edit Mode unlocks the HUD so it can be placed alongside
+-- everything else, and closing it locks the HUD again (only if Edit Mode was what unlocked it).
+local unlockedByEditMode = false
+EventRegistry:RegisterCallback("EditMode.Enter", function()
+	if ns.db and ns.db.editMode and not ns.db.unlocked and not InCombatLockdown() then
+		unlockedByEditMode = ns.SetUnlocked(true)
+	end
+end, ns)
+EventRegistry:RegisterCallback("EditMode.Exit", function()
+	if unlockedByEditMode then
+		unlockedByEditMode = false
+		if ns.db.unlocked and not InCombatLockdown() then
+			ns.SetUnlocked(false)
+		end
+	end
+end, ns)
 
 function ns.RefreshModules()
 	for _, key in ipairs(ns.moduleOrder) do

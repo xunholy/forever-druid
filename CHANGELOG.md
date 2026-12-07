@@ -7,6 +7,11 @@
   in sight without Mark of the Wild, and for a tank without Thorns. Click it to cast on them.
   Out of combat only, and it says nothing when the game hides their buffs.
 
+- Unlock the HUD while the game's Edit Mode is open (off by default; main settings page), so the
+  HUD can be placed along with everything else.
+- Leave cooldowns and buffs to the game's Cooldown Manager (off by default): while it's switched
+  on, Forever Druid's own cooldown and buff rows hide.
+
 **Removed**
 - Combo point pips, the click-to-heal frames and the form bar. The game has its own: combo points
   on your target's portrait, click bindings for its unit frames (in the Keybindings options), and

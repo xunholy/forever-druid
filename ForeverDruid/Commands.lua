@@ -33,7 +33,7 @@ local function Help()
 	Line("/fd unlock | lock - " .. L["move the HUD"] .. "   /fd reset - " .. L["default positions"])
 	Line("/fd status - " .. L["what's on and how it's doing"])
 	ns.Print("|cffffd100" .. L["Layout"] .. "|r")
-	Line("/fd stack on | off   /fd grid   /fd minimap")
+	Line(L["/fd stack on | off   /fd grid   /fd minimap"])
 	Line("/fd toggle <part> - " .. table.concat(ns.moduleOrder, ", "))
 	ns.Print("|cffffd100" .. L["Spells"] .. "|r")
 	Line("/fd macros [on | off | sync | restore]")
@@ -254,7 +254,7 @@ SlashCmdList.FOREVERDRUID = function(input)
 			local kept = ns.ranks.KeptList()
 			ns.Print(L["highest-rank action bars"] .. ": " .. (ns.db.ranks.auto and L["on"] or L["off"])
 				.. (#kept > 0 and ("  (" .. L["kept"] .. ": " .. table.concat(kept, ", ") .. ")") or ""))
-			ns.Print("  /fd ranks on | off | now | keep <spell> | unkeep <spell>")
+			ns.Print("  " .. L["/fd ranks on | off | now | keep <spell> | unkeep <spell>"])
 		end
 	elseif command == "grid" then
 		ns.db.grid = not ns.db.grid

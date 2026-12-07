@@ -19,6 +19,7 @@ explanation. The [commands page](commands.md) lists the slash commands.
 - [Macros](#macros)
 - [Highest spell ranks](#highest-spell-ranks)
 - [Item tooltips](#item-tooltips)
+- [Working with the game's own](#working-with-the-games-own)
 - [Profiles and sharing](#profiles-and-sharing)
 - [Look and feel](#look-and-feel)
 
@@ -370,6 +371,17 @@ character sheet uses, so they follow your level. Forever sometimes hides those r
 then the tooltip shows the stat itself instead, such as `Agility +6`. Lines that are zero on both
 items are left out. Turn it all off under **Druid values in item tooltips**. The verdict counts
 lines; it doesn't weigh one stat against another.
+
+## Working with the game's own
+
+Two settings on the main page, both off by default:
+
+- **Unlock the HUD while Edit Mode is open.** Opening the game's Edit Mode unlocks the HUD so you
+  can place it with everything else; closing Edit Mode locks it again. A HUD you unlocked yourself
+  stays unlocked.
+- **Leave cooldowns and buffs to the Cooldown Manager.** While the game's Cooldown Manager is
+  switched on, Forever Druid hides its own cooldown and buff rows. Switch the Cooldown Manager off
+  and they come back. Your on/off setting for each row isn't changed.
 
 ## Profiles and sharing
 
