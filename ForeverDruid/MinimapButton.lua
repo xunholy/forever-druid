@@ -60,10 +60,10 @@ end
 -- Builds the menu into a rootDescription from Blizzard's Menu system. Kept separate from the
 -- opening code so the tests can walk it.
 local PART_GROUPS = {
-	{ "Cat & Bear", { "powerbar", "manabar", "combopoints", "powershift" } },
+	{ "Cat & Bear", { "powerbar", "manabar", "powershift" } },
 	{ "Combat", { "targetauras", "cooldowns", "buffs", "alerts", "fsr" } },
-	{ "Group", { "party", "healframes" } },
-	{ "Extras", { "reminders", "formbar" } },
+	{ "Group", { "party" } },
+	{ "Extras", { "reminders" } },
 }
 
 local function PlaystyleLabel()
@@ -181,7 +181,6 @@ function ns.BuildQuickMenu(root)
 
 	local forms = root:CreateButton(L["Forms"])
 	forms:CreateCheckbox(L["Mana bar in every form"], ModuleOption("manabar", "alwaysShow"))
-	forms:CreateCheckbox(L["Combo points only in Cat Form"], ModuleOption("combopoints", "catOnly"))
 	local text = forms:CreateButton(L["Mana bar text"])
 	for _, mode in ipairs(ns.modules.manabar.TEXT_MODES or {}) do
 		text:CreateRadio(L[mode], function()

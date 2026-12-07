@@ -206,14 +206,11 @@ end
 
 local MODULE_TITLES = {
 	powershift = "Powershift",
-	formbar = "Form bar",
-	healframes = "Click-to-heal frames",
 	alerts = "Alerts",
 	party = "HoT tracker",
 	powerbar = "Energy / rage",
 	fsr = "Five-second rule",
 	manabar = "Mana bar",
-	combopoints = "Combo points",
 	cooldowns = "Cooldowns",
 	buffs = "Buffs & procs",
 	targetauras = "My effects on target",
@@ -224,23 +221,20 @@ ns.MODULE_TITLES = MODULE_TITLES
 
 -- Settings pages in a sensible reading order, grouped: the HUD column, combat helpers, group, extras.
 ns.PAGE_ORDER = {
-	"targetauras", "powerbar", "manabar", "fsr", "combopoints", "powershift", "cooldowns", "buffs",
+	"targetauras", "powerbar", "manabar", "fsr", "powershift", "cooldowns", "buffs",
 	"alerts", "aggroradius",
-	"party", "healframes",
-	"reminders", "formbar",
+	"party",
+	"reminders",
 }
 ns.moduleCategories = {}
 
 local MODULE_NOTES = {
 	powershift = "Pips for how many shifts your mana affords, and a Powershift cue in Cat or Bear Form when it's worth it (needs the Furor talent). The game checks your hidden mana and energy itself.", -- luacheck: no max line length
-	formbar = "A row of your forms next to the HUD: click to shift, current form lit, mana cost shown.",
-	healframes = "You and your party as click-to-heal bars: pick what each click casts. Off by default. Settings can only change out of combat.",
 	alerts = "Clearcasting and Nature's Grace the moment they trigger, and a warning when you're losing aggro in Bear Form. Only shows what the game lets addons see during a fight.", -- luacheck: no max line length
 	party = "In a group: your HoTs on each party member with timers, a Rebirth hint when someone is dead, and an Innervate hint when a healer runs low on mana.",
 	powerbar = "Energy in Cat Form and rage in Bear Form.",
 	fsr = "After you spend mana, your normal mana regeneration pauses for five seconds. This bar fills over those five seconds.",
 	manabar = "Your mana while in Cat or Bear Form, with the cost of one shift marked: in the HUD, under your player frame, or both.",
-	combopoints = "Five pips that turn red at five points.",
 	cooldowns = "Cooldowns for what you're doing right now, limited to spells you know.",
 	buffs = "Clearcasting, Tiger's Fury, Barkskin, Enrage and other buffs, with timers.",
 	targetauras = "Your DoTs on an enemy target or your HoTs on a friendly one.",
@@ -305,8 +299,6 @@ function ns.ModuleStatus(key)
 		note = ns.IsKnown("furor") and L["Furor found: cue active"] or L["pips only (the cue needs Furor)"]
 	elseif key == "party" then
 		note = L["shows in a group"]
-	elseif key == "healframes" then
-		note = L["shows in a group"] .. (cfg.showSolo and (", " .. L["and solo"]) or "")
 	elseif key == "aggroradius" then
 		local stats = ns.aggro.Stats()
 		note = stats.mobs > 0 and L["%d mobs measured from %d pulls"]:format(stats.mobs, stats.usable)
@@ -417,7 +409,7 @@ local function MainPage()
 	end, function(value)
 		ns.db.preview = value
 		ns.Fire("FD_LOCK_CHANGED", ns.db.unlocked)
-	end, L["Fills empty rows with example buffs, DoTs, combo points and reminders while unlocked, so you can see what you're arranging."])
+	end, L["Fills empty rows with example buffs, DoTs and reminders while unlocked, so you can see what you're arranging."])
 	b:Check(L["Alignment grid while unlocked"], function()
 		return ns.db.grid
 	end, function(value)
@@ -526,16 +518,6 @@ local function MainPage()
 	return panel
 end
 
-local function ActionName(action)
-	if action == "target" then
-		return L["Target them"]
-	elseif action == "none" then
-		return L["Nothing"]
-	end
-	local name = ns.SpellName(action) or action
-	return ns.IsCastable(action) and name or (name .. " " .. L["(not learned)"])
-end
-
 local MODULE_PAGES = {
 	powershift = function(s)
 		s:Check(L["Shift pips"], ModuleGetter("powershift", "pips"), ModuleSetter("powershift", "pips"),
@@ -553,32 +535,6 @@ local MODULE_PAGES = {
 			ns.db.modules.powershift.rageBelow = math.floor(value + 0.5) / 100
 		end)
 		s:Slider(L["Pip size"], 6, 24, 1, ModuleGetter("powershift", "size"), ModuleSetter("powershift", "size"))
-	end,
-	formbar = function(s)
-		s:Check(L["Show mana costs"], ModuleGetter("formbar", "showCost"), ModuleSetter("formbar", "showCost"))
-		s:Slider(L["Icon size"], 20, 48, 1, ModuleGetter("formbar", "size"), ModuleSetter("formbar", "size"))
-	end,
-	healframes = function(s)
-		local hf = ns.modules.healframes
-		s:Note(L["Click a frame to cast on that person. These settings apply out of combat."])
-		for _, click in ipairs(hf.CLICKS) do
-			s:Cycle(L[click.label], click.target and hf.TARGET_ACTIONS or hf.ACTIONS, function()
-				return ns.db.modules.healframes.clicks[click.key] or "none"
-			end, function(value)
-				ns.db.modules.healframes.clicks[click.key] = value
-				if hf.enabled then
-					hf.Configure()
-				end
-			end, nil, ActionName)
-		end
-		s:Check(L["Show when solo"], ModuleGetter("healframes", "showSolo"), ModuleSetter("healframes", "showSolo"))
-		for _, move in ipairs({ { L["Move up"], 0, 10 }, { L["Move down"], 0, -10 }, { L["Move left"], -10, 0 }, { L["Move right"], 10, 0 } }) do
-			s:Button(move[1], 140, function()
-				if not hf.Move(move[2], move[3]) then
-					ns.Print(L["can't move frames during combat"])
-				end
-			end)
-		end
 	end,
 	alerts = function(s)
 		s:Check(L["Clearcasting and Nature's Grace"], ModuleGetter("alerts", "procs"), ModuleSetter("alerts", "procs"),
@@ -662,11 +618,6 @@ local MODULE_PAGES = {
 			L["Also show it in caster form, where the game's own frame already shows mana."])
 		s:Slider(L["HUD bar width"], 80, 400, 5, ModuleGetter("manabar", "width"), ModuleSetter("manabar", "width"))
 		s:Slider(L["HUD bar height"], 4, 30, 1, ModuleGetter("manabar", "height"), ModuleSetter("manabar", "height"))
-	end,
-	combopoints = function(s)
-		s:Check(L["Only in Cat Form"], ModuleGetter("combopoints", "catOnly"), ModuleSetter("combopoints", "catOnly"),
-			L["Hide the pips in other forms, where you can't use combo points."])
-		s:Slider(L["Pip size"], 6, 30, 1, ModuleGetter("combopoints", "size"), ModuleSetter("combopoints", "size"))
 	end,
 	cooldowns = function(s)
 		s:Check(L["Flash when ready"], ModuleGetter("cooldowns", "pulse"), ModuleSetter("cooldowns", "pulse"),

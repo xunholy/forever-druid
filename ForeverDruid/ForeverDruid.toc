@@ -23,7 +23,6 @@ AggroData.lua
 Modules\ManaBar.lua
 Modules\PowerBar.lua
 Modules\FiveSecondRule.lua
-Modules\ComboPoints.lua
 Modules\Cooldowns.lua
 Modules\Buffs.lua
 Modules\TargetAuras.lua
@@ -31,8 +30,6 @@ Modules\Reminders.lua
 Modules\Alerts.lua
 Modules\Party.lua
 Modules\Powershift.lua
-Modules\FormBar.lua
-Modules\HealFrames.lua
 Modules\AggroRadius.lua
 Probe.lua
 Onboarding.lua

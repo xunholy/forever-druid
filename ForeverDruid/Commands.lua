@@ -47,16 +47,14 @@ end
 
 -- Words that open a part's settings page: the part's key or a friendlier alias.
 local PAGE_ALIASES = {
-	heal = "healframes", heals = "healframes", healing = "healframes", frames = "healframes", click = "healframes",
 	hots = "party", hot = "party", tracker = "party",
 	mana = "manabar", energy = "powerbar", rage = "powerbar", power = "powerbar",
-	combo = "combopoints", cp = "combopoints",
 	shift = "powershift", powershift = "powershift", pips = "powershift",
 	cooldown = "cooldowns", cds = "cooldowns", buff = "buffs", procs = "buffs",
 	target = "targetauras", dots = "targetauras", bleed = "targetauras", debuffs = "targetauras",
 	alert = "alerts", aggro = "alerts",
 	radius = "aggroradius", aggroradius = "aggroradius", nameplates = "aggroradius",
-	remind = "reminders", reminder = "reminders", forms = "formbar", fsr = "fsr", regen = "fsr",
+	remind = "reminders", reminder = "reminders", fsr = "fsr", regen = "fsr",
 }
 
 local KNOWN_COMMANDS = { "config", "options", "unlock", "lock", "reset", "status", "probe", "profile", "toggle", "cd",

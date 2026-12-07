@@ -167,7 +167,6 @@ local function ApiSnapshot()
 		CreateColorCurve = C_CurveUtil ~= nil and C_CurveUtil.CreateColorCurve ~= nil,
 		GetUnitAuras = C_UnitAuras ~= nil and C_UnitAuras.GetUnitAuras ~= nil,
 		GetSpellPowerCost = C_Spell ~= nil and C_Spell.GetSpellPowerCost ~= nil,
-		comboPointsRead = Describe(ns.modules.combopoints and ns.modules.combopoints.ReadComboPoints and ns.modules.combopoints.ReadComboPoints()),
 		targetExists = Describe(ns.SafeReadable(UnitExists, "target")),
 		targetCanAttack = Describe(ns.SafeReadable(UnitCanAttack, "player", "target")),
 	}

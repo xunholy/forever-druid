@@ -38,7 +38,7 @@ do
 	W.Advance(1)
 	check(#reminders.active == 0, "reminders clear once buffed, attuned and stocked (" .. #reminders.active .. " left)")
 
-	section("Cat Form: mana bar and combo points")
+	section("Cat Form: mana bar and cooldown row")
 	W.state.form = 1
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.1)
@@ -124,10 +124,8 @@ do
 	ns.SetModuleEnabled("manabar", true)
 	check(attached.frame:IsShown() and manabar.bar:IsShown(), "and on again shows both")
 
-	W.state.power[4] = 3
-	W.Fire("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
-	local combo = ns.modules.combopoints
-	check(combo.anchor:IsShown(), "combo points shown in Cat Form")
+	check(ns.modules.combopoints == nil and ns.anchors.combopoints == nil,
+		"no combo point pips of our own: the game shows them on the target frame")
 
 	local cooldowns = ns.modules.cooldowns
 	check(cooldowns.count == 8, "cat row: 6 cat spells + 2 Skyborne racials (got " .. tostring(cooldowns.count) .. ")")
@@ -274,7 +272,7 @@ end
 ---------------------------------------------------------------------------
 do
 	local W, ns = fresh()
-	section("review regressions: combat state inside PLAYER_REGEN_DISABLED, deferred hides, secret combo points")
+	section("review regressions: combat state inside PLAYER_REGEN_DISABLED, deferred hides")
 	login(W)
 	ns.db.fadeOutOfCombat = 0.3
 	ns.db.modules.cooldowns.hideOutOfCombat = true
@@ -292,14 +290,6 @@ do
 
 	W.Slash("toggle reminders")
 	check(ns.modules.reminders.hideAfterCombat, "disabling reminders in combat defers the hide")
-	W.state.power[4] = nil
-	local realGetComboPoints = GetComboPoints
-	GetComboPoints = function()
-		return W.Secret()
-	end
-	W.Fire("UNIT_POWER_FREQUENT", "player", "COMBO_POINTS")
-	check(ns.modules.combopoints.text:GetText() == "<secret text>", "secret combo points shown as client-formatted text")
-	GetComboPoints = realGetComboPoints
 	W.Advance(1)
 	noErrors(W, "no errors or blocked actions")
 

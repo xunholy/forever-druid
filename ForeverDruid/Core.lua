@@ -268,7 +268,6 @@ ns.defaults = {
 		},
 		powerbar = { enabled = true, scale = 1, width = 160, height = 12, text = true, smooth = true },
 		fsr = { enabled = true, scale = 1, width = 160, height = 4, casterOnly = false },
-		combopoints = { enabled = true, scale = 1, size = 14, spacing = 3, catOnly = true },
 		cooldowns = {
 			enabled = true, scale = 1, size = 30, spacing = 4,
 			hideOutOfCombat = false, showNumbers = true, tooltips = false, racials = true,
@@ -281,10 +280,6 @@ ns.defaults = {
 		alerts = { enabled = true, scale = 1, size = 40, procs = true, threat = true, threatSolo = false, sound = false,
 			growl = true },
 		powershift = { enabled = true, scale = 1, size = 10, pips = true, cue = true, energyBelow = 0.25, rageBelow = 0.1 },
-		formbar = { enabled = false, scale = 1, size = 30, showCost = true },
-		healframes = { enabled = false, scale = 1, width = 140, height = 30, showSolo = false,
-			clicks = { left = "rejuvenation", right = "regrowth", middle = "none", shiftLeft = "healingTouch",
-				shiftRight = "removeCurse" } },
 		party = { enabled = true, scale = 1, size = 20, width = 200, includeSelf = true, healerOnly = false,
 			rebirthHint = true, innervateHint = true },
 		-- Estimated aggro radius on enemy nameplates; margin = yards outside it that count as close.
@@ -658,7 +653,7 @@ end
 -- Top to bottom. "My effects on target" keeps its row with or without a target, so it goes first
 -- and the bars below it don't jump when a DoT lands. Reminders hold secure (click-to-cast)
 -- buttons, which may not follow a frame that moves in combat, so they keep their own position.
-ns.STACK_ORDER = { "targetauras", "powerbar", "manabar", "fsr", "combopoints", "powershift", "cooldowns", "buffs" }
+ns.STACK_ORDER = { "targetauras", "powerbar", "manabar", "fsr", "powershift", "cooldowns", "buffs" }
 local STACKABLE = {}
 for _, key in ipairs(ns.STACK_ORDER) do
 	STACKABLE[key] = true

@@ -159,7 +159,7 @@ function ns.ShowTour()
 	if not tour then
 		tour = Window("ForeverDruidTour", L["Welcome to Forever Druid"], 460, 330)
 		tour.body:SetText(Bullets({
-			L["Your druid HUD sits under your character. It lines itself up and changes with your form: mana and combo points in Cat Form, rage tools in Bear Form, healing cooldowns in caster form."], -- luacheck: no max line length
+			L["Your druid HUD sits under your character. It lines itself up and changes with your form: mana and energy in Cat Form, rage tools in Bear Form, healing cooldowns in caster form."], -- luacheck: no max line length
 			L["Click the cat icon on your minimap for quick settings. Right-click it to unlock, then drag any piece to move the whole HUD."],
 			L["Shift-click the icon, or type /fd config, for every setting."],
 			L["Reminders above your character show missing buffs and low reagents. Click one to cast it."],
@@ -213,33 +213,33 @@ end
 -- Play styles: one choice that switches on the parts that matter and off the rest
 ---------------------------------------------------------------------------
 
-local ALL_PARTS = { "targetauras", "powerbar", "manabar", "fsr", "combopoints", "powershift", "cooldowns",
-	"buffs", "reminders", "alerts", "party", "healframes", "formbar", "aggroradius" }
+local ALL_PARTS = { "targetauras", "powerbar", "manabar", "fsr", "powershift", "cooldowns",
+	"buffs", "reminders", "alerts", "party", "aggroradius" }
 
 ns.PLAYSTYLES = {
 	{ key = "leveling", label = "Levelling (a bit of everything)", role = "auto",
 		desc = "Cat and Bear tools, healing cooldowns in caster form, reminders and trainer prompts. The default.",
-		off = { "healframes", "formbar" },
+		off = {},
 		macros = { "rejuv", "regrowth", "mark", "thorns", "maul", "claw", "shiftCat", "shiftBear", "faerie", "roots",
 			"rebirth", "prowl", "nextTarget", "healWrath", "travel", "sootheAnimal" } },
 	{ key = "feral", label = "Feral damage (Cat Form)", role = "feral",
-		desc = "Energy, combo points, powershifting, bleeds and Let it bleed. Healing extras off.",
-		off = { "party", "healframes", "fsr", "formbar" },
+		desc = "Energy, powershifting, bleeds and Let it bleed. Healing extras off.",
+		off = { "party", "fsr" },
 		macros = { "claw", "shiftCat", "shiftBear", "powershift", "reshift", "faerie", "prowl", "opener", "rejuv", "mark", "thorns",
 			"pounce", "dash", "feralCharge", "berserk", "trinkets" } },
 	{ key = "bear", label = "Tank (Bear Form)", role = "feral",
 		desc = "Rage, tanking cooldowns, aggro and Growl warnings, Demoralizing Roar and Faerie Fire upkeep.",
-		off = { "healframes", "fsr", "combopoints", "formbar" },
+		off = { "fsr" },
 		macros = { "maul", "shiftBear", "reshift", "bearRejuv", "faerie", "barkskin", "mark", "thorns", "rejuv",
 			"growl", "lacerate", "primalBite", "swipe", "feralCharge", "bearPotion", "bash", "berserk", "trinkets" } },
 	{ key = "healer", label = "Healer (Restoration)", role = "healer",
-		desc = "Click-to-heal frames, HoT tracker, Innervate and Rebirth hints, the five-second rule. Feral parts off.",
-		off = { "powerbar", "combopoints", "powershift", "formbar" },
+		desc = "HoT tracker, Innervate and Rebirth hints, the five-second rule. Feral parts off.",
+		off = { "powerbar", "powershift" },
 		macros = { "rejuv", "regrowth", "healingTouch", "swiftHeal", "innervate", "rebirth", "mark", "thorns", "barkskin",
 			"wildGrowth", "spiritInnervate", "stonePotion", "cleanse" } },
 	{ key = "balance", label = "Balance (caster damage)", role = "balance",
 		desc = "Nature's Grace and Clearcasting alerts, Moonfire and Insect Swarm upkeep, the five-second rule.",
-		off = { "powerbar", "combopoints", "powershift", "healframes", "formbar" },
+		off = { "powerbar", "powershift" },
 		macros = { "faerie", "roots", "hibernate", "innervate", "rebirth", "rejuv", "mark", "thorns", "barkskin",
 			"moonkin", "hurricane", "moonfire", "insectSwarm", "sootheAnimal", "stonePotion", "cleanse" } },
 }

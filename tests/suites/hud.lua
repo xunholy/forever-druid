@@ -39,22 +39,22 @@ do
 		return true
 	end
 
-	check(chain() == "targetauras,fsr,cooldowns,buffs", "caster form: energy, mana and combo rows take no room (" .. chain() .. ")")
+	check(chain() == "targetauras,fsr,cooldowns,buffs", "caster form: energy, mana and shift rows take no room (" .. chain() .. ")")
 	local ok, bad = linked()
 	check(ok, "caster form: each piece hangs from the one above it" .. (bad and (" (" .. bad .. ")") or ""))
 
 	W.state.form = 1
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.5)
-	check(chain() == "targetauras,powerbar,manabar,fsr,combopoints,powershift,cooldowns,buffs",
-		"Cat Form: energy bar, mana bar and combo points slot in (" .. chain() .. ")")
+	check(chain() == "targetauras,powerbar,manabar,fsr,powershift,cooldowns,buffs",
+		"Cat Form: energy bar, mana bar and shift pips slot in (" .. chain() .. ")")
 	ok, bad = linked()
 	check(ok, "Cat Form: column re-chained" .. (bad and (" (" .. bad .. ")") or ""))
 
 	W.state.form = 2
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.5)
-	check(chain() == "targetauras,powerbar,manabar,fsr,powershift,cooldowns,buffs", "Bear Form: combo points close up (" .. chain() .. ")")
+	check(chain() == "targetauras,powerbar,manabar,fsr,powershift,cooldowns,buffs", "Bear Form: the same column (" .. chain() .. ")")
 	ok, bad = linked()
 	check(ok, "Bear Form: no gaps" .. (bad and (" (" .. bad .. ")") or ""))
 
@@ -72,7 +72,7 @@ do
 	W.Slash("unlock")
 	local _, _, _, gapUnlocked = hangsFrom("cooldowns")
 	check(gapUnlocked == -(ns.db.layout.gap + 12), "unlocked: extra room for each piece's name")
-	check(chain() == "targetauras,powerbar,manabar,fsr,combopoints,powershift,cooldowns,buffs", "unlocked: every piece shown in the column")
+	check(chain() == "targetauras,powerbar,manabar,fsr,powershift,cooldowns,buffs", "unlocked: every piece shown in the column")
 
 	-- A plain drag of any stacked piece moves the whole column.
 	A.manabar:GetScript("OnDragStart")(A.manabar)
@@ -84,13 +84,13 @@ do
 
 	-- Shift-drag pulls one piece out; the rest close up behind it.
 	W.state.shift = true
-	A.combopoints:GetScript("OnDragStart")(A.combopoints)
+	A.powershift:GetScript("OnDragStart")(A.powershift)
 	W.state.shift = false
-	check(ns.db.layout.detached.combopoints and rawget(A.combopoints, "_moving"), "shift-drag detaches the piece being dragged")
-	A.combopoints._points = { { "CENTER", ns.root, "CENTER", 200, 0 } }
-	A.combopoints:GetScript("OnDragStop")(A.combopoints)
-	check(hangsFrom("powershift") == A.fsr, "the column closes up behind a detached piece")
-	check(ns.db.positions.combopoints and ns.db.positions.combopoints[3] == 200, "the detached piece keeps its own spot")
+	check(ns.db.layout.detached.powershift and rawget(A.powershift, "_moving"), "shift-drag detaches the piece being dragged")
+	A.powershift._points = { { "CENTER", ns.root, "CENTER", 200, 0 } }
+	A.powershift:GetScript("OnDragStop")(A.powershift)
+	check(hangsFrom("cooldowns") == A.fsr, "the column closes up behind a detached piece")
+	check(ns.db.positions.powershift and ns.db.positions.powershift[3] == 200, "the detached piece keeps its own spot")
 	W.Slash("lock")
 
 	W.state.form = 0
@@ -98,11 +98,11 @@ do
 	W.state.form = 1
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.5)
-	check(hangsFrom("combopoints") == ns.root, "a detached piece stays put through form changes")
+	check(hangsFrom("powershift") == ns.root, "a detached piece stays put through form changes")
 
 	check(W.ShowOptionsPanel(), "options panel with stack settings shows")
-	ns.SetStacked("combopoints", true)
-	check(not ns.db.layout.detached.combopoints and hangsFrom("combopoints") ~= ns.root, "\"Part of the stack\" puts it back")
+	ns.SetStacked("powershift", true)
+	check(not ns.db.layout.detached.powershift and hangsFrom("powershift") ~= ns.root, "\"Part of the stack\" puts it back")
 
 	-- Combat: forms change mid-fight; the column must re-chain without any blocked action.
 	W.Fire("PLAYER_REGEN_DISABLED") -- the client fires this just before lockdown starts
@@ -170,12 +170,12 @@ do
 	local menu = W.lastMenu
 	check(menu and menu:Find("Forever Druid"), "left-click opens the quick menu")
 
-	local entry = menu:Find("HUD parts", "Combo points")
-	check(entry and entry:Selected(), "HUD parts > Combo points is ticked")
+	local entry = menu:Find("HUD parts", "Powershift")
+	check(entry and entry:Selected(), "HUD parts > Powershift is ticked")
 	entry:Click()
-	check(not ns.db.modules.combopoints.enabled and not ns.anchors.combopoints:IsShown(), "unticking turns combo points off")
+	check(not ns.db.modules.powershift.enabled and not ns.anchors.powershift:IsShown(), "unticking turns the part off")
 	entry:Click()
-	check(ns.db.modules.combopoints.enabled, "ticking turns them back on")
+	check(ns.db.modules.powershift.enabled, "ticking turns it back on")
 
 	menu:Find("Look", "HUD size", "125%"):Click()
 	check(ns.db.scale == 1.25 and rawget(ns.root, "_scale") == 1.25, "HUD size 125% applies")
@@ -250,19 +250,12 @@ do
 	W.state.form = 1
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.5)
-	local buffs, targets, combo = ns.modules.buffs, ns.modules.targetauras, ns.modules.combopoints
+	local buffs, targets = ns.modules.buffs, ns.modules.targetauras
 
 	W.Slash("unlock")
 	W.Advance(0.5)
 	check(#buffs.active == 3, "unlocked: buff row shows three sample buffs (" .. #buffs.active .. ")")
 	check(targets.stats.shown == 3, "unlocked: target row shows three sample DoTs (" .. targets.stats.shown .. ")")
-	local lit = 0
-	for _, f in ipairs(W.frames) do
-		if rawget(f, "_parent") == ns.anchors.combopoints and rawget(f, "_kind") == "Texture" and f:IsShown() then
-			lit = lit + 1
-		end
-	end
-	check(lit >= 4, "unlocked: combo points preview lit")
 	local reminderSamples = ns.modules.reminders.active
 	check(#reminderSamples > 0, "unlocked: reminders row has something to place")
 	W.Slash("lock")
@@ -731,59 +724,9 @@ do
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.5)
 
-	-- Heal frames: off by default; on, Blizzard's secure header makes click-to-cast buttons.
-	check(_G.ForeverDruidHealHeader == nil or not _G.ForeverDruidHealHeader:IsShown(), "heal frames are off by default")
-	W.state.party = { party1 = { name = "Tankard", class = "WARRIOR", role = "TANK" } }
-	ns.SetModuleEnabled("healframes", true)
-	local header = _G.ForeverDruidHealHeader
-	local you, tank = rawget(header, 1), rawget(header, 2)
-	check(you and tank and tank:GetAttribute("unit") == "party1", "a button for you and each party member")
-	check(tank:GetAttribute("type1") == "spell" and tank:GetAttribute("spell1") == "Rejuvenation"
-		and tank:GetAttribute("spell2") == "Regrowth" and tank:GetAttribute("shift-spell1") == "Healing Touch",
-		"left-click Rejuvenation, right-click Regrowth, shift-left Healing Touch")
-	check(tank:GetAttribute("type3") == "" and tank:GetAttribute("ctrl-type1") == "" and tank:GetAttribute("alt-type2") == "",
-		"unassigned clicks (middle, ctrl, alt) are explicit no-ops, not a fall-through")
-	check(tank:GetAttribute("shift-type2") == "" and tank:GetAttribute("shift-spell2") == nil,
-		"a spell you don't know (Remove Curse) isn't bound")
-	check(rawget(header, 5) ~= nil, "all five buttons made up front, out of combat")
-	check(rawget(header, 5)._clicks and rawget(header, 5)._clicks[1] == "AnyUp", "right and middle clicks registered on every button")
-	W.Advance(1)
-	check(ns.modules.healframes.stats.decorated >= 2, "bars drawn on the buttons out of combat")
-
-	-- Someone joins mid-fight: the header (secure code) adds a working button; settings wait.
-	W.Fire("PLAYER_REGEN_DISABLED")
-	W.state.inCombat = true
-	W.state.party.party2 = { name = "Healbot", class = "PRIEST", role = "HEALER" }
-	W.UpdateHeaders()
-	local joined = rawget(header, 3)
-	check(joined and joined:GetAttribute("spell1") == "Rejuvenation" and joined._clicks,
-		"a member who joins mid-fight gets a button that already has every click")
-	ns.db.modules.healframes.clicks.left = "regrowth"
-	ns.modules.healframes.Configure()
-	check(joined:GetAttribute("spell1") == "Rejuvenation" and #W.blocked == 0, "changing clicks in combat waits (nothing blocked)")
-	W.state.inCombat = false
-	W.Fire("PLAYER_REGEN_ENABLED")
-	W.Advance(1)
-	check(joined:GetAttribute("spell1") == "Regrowth", "applied when the fight ends")
-	ns.SetModuleEnabled("healframes", false)
-	W.state.party = nil
-
-	-- Form bar: one secure button per form, current form lit.
-	ns.SetModuleEnabled("formbar", true)
-	local fb = ns.modules.formbar
-	check(fb.count and fb.count >= 2 and _G.ForeverDruidForm1:GetAttribute("type") == "spell", "form bar: a click-to-shift button per form")
-	W.state.form = 1
-	W.Fire("UPDATE_SHAPESHIFT_FORM")
-	check(rawget(_G.ForeverDruidForm1.lit, "_alpha") == 1, "current form is lit")
-	check(_G.ForeverDruidForm1.cost:GetText() == "400", "mana cost shown")
-	W.Fire("PLAYER_REGEN_DISABLED")
-	W.state.inCombat = true
-	W.Fire("UPDATE_SHAPESHIFT_FORMS")
-	check(#W.blocked == 0, "no secure changes in combat (rebuild waits)")
-	W.state.inCombat = false
-	W.Fire("PLAYER_REGEN_ENABLED")
-	W.state.form = 0
-	W.Fire("UPDATE_SHAPESHIFT_FORM")
+	-- Click-to-heal frames and the form bar are gone: the game has click bindings and a stance bar.
+	check(ns.modules.healframes == nil and ns.modules.formbar == nil and _G.ForeverDruidHealHeader == nil
+		and _G.ForeverDruidForm1 == nil, "no heal frames or form bar of our own")
 
 	-- Tooltips: druid values with the change from what you wear.
 	W.itemStats["item:new"] = { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_AGILITY_SHORT = 6 }

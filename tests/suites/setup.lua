@@ -12,8 +12,8 @@ do
 	check(chooser and chooser:IsShown() and _G.ForeverDruidTour == nil, "first install asks how you play, before the tour")
 	chooser.buttons.healer:GetScript("OnClick")(chooser.buttons.healer)
 	check(ns.db.playstyle == "healer" and ns.db.role == "healer", "picking Healer sets the play style and role")
-	check(ns.db.modules.healframes.enabled and not ns.db.modules.combopoints.enabled and not ns.db.modules.powershift.enabled,
-		"Healer: click-to-heal frames on, Cat parts off")
+	check(ns.db.modules.party.enabled and not ns.db.modules.powerbar.enabled and not ns.db.modules.powershift.enabled,
+		"Healer: HoT tracker on, Cat parts off")
 	check(not chooser.macros:GetChecked() and not ns.db.macros.manage and next(ns.db.macros.enabled) == nil and #W.AllMacros() == 0,
 		"picking a play style makes no macros unless you tick the box for them")
 	chooser.macros:SetChecked(true)
@@ -74,7 +74,7 @@ do
 				powershift = { enabled = true, tickWindow = 0.6, energyBelow = 0.3 },
 			},
 			positions = { energytick = { "CENTER", "CENTER", 0, -182 }, nextability = { "CENTER", "CENTER", -110, -160 } },
-			layout = { stack = true, detached = { energytick = true, combopoints = true } },
+			layout = { stack = true, detached = { energytick = true, powershift = true } },
 		}
 		ForeverDruidDB = { profiles = { Default = old, Other = { modules = { nextability = { enabled = true } } } },
 			chars = {}, lastVersion = "0.4.0" }
@@ -89,7 +89,7 @@ do
 	check(saved.Default.modules.powerbar.tickSpark == nil and saved.Default.modules.powershift.tickWindow == nil,
 		"the tick options on the energy bar and Powershift are gone")
 	check(ns4.db.modules.powerbar.width == 222 and ns4.db.modules.powershift.energyBelow == 0.3
-		and ns4.db.layout.detached.combopoints, "everything else you set is kept")
+		and ns4.db.layout.detached.powershift, "everything else you set is kept")
 	check(ns4.modules.energytick == nil and ns4.modules.nextability == nil, "neither part exists any more")
 	noErrors(W4, "no errors")
 end
@@ -240,12 +240,12 @@ do
 	-- Play style from the quick menu.
 	ForeverDruid_OpenQuickMenu()
 	W.lastMenu:Find("Play style", "Tank (Bear Form)"):Click()
-	check(ns.db.playstyle == "bear" and not ns.db.modules.combopoints.enabled and ns.db.modules.alerts.enabled,
-		"Tank: combo points off, alerts on")
+	check(ns.db.playstyle == "bear" and not ns.db.modules.fsr.enabled and ns.db.modules.alerts.enabled,
+		"Tank: five-second rule off, alerts on")
 	check(ns.db.macros.manage == false, "picking from the menu doesn't touch macros")
 	ForeverDruid_OpenQuickMenu()
 	check(W.lastMenu:Find("Play style"):Find("Tank (Bear Form)"):Selected(), "the menu shows the current play style")
-	check(W.lastMenu:Find("HUD parts", "Combo points") and W.lastMenu:Find("Spells & macros", "Macros"),
+	check(W.lastMenu:Find("HUD parts", "Powershift") and W.lastMenu:Find("Spells & macros", "Macros"),
 		"parts and spells are grouped in submenus")
 	W.Fire("PLAYER_REGEN_DISABLED")
 	W.state.inCombat = true
@@ -281,17 +281,48 @@ do
 	check(W.lastMenu == nil, "no piece menu while locked")
 
 	-- At a glance.
-	check(ns.ModuleStatus("healframes"):find("off", 1, true), "status: click-to-heal frames off")
+	local fsrWasOn = ns.db.modules.fsr.enabled
+	ns.SetModuleEnabled("fsr", false)
+	check(ns.ModuleStatus("fsr"):find("off", 1, true), "status: a part that's switched off says so")
+	ns.SetModuleEnabled("fsr", fsrWasOn)
 	local ok, pages = W.ShowOptionsPanel()
-	check(ok and pages >= 15, "settings with the overview show")
+	check(ok and pages >= 12, "settings with the overview show (" .. tostring(pages) .. " pages)")
 
 	-- Slash shortcuts.
 	W.openedCategory = nil
-	W.Slash("heal")
-	check(W.openedCategory ~= nil, "/fd heal opens the click-to-heal settings")
+	W.Slash("hots")
+	check(W.openedCategory ~= nil, "/fd hots opens the HoT tracker settings")
 	W.Slash("rnaks")
 	check(W.printed[#W.printed]:find("did you mean /fd ranks", 1, true), "a typo suggests the closest command")
 	W.Slash("help")
 	check(W.printed[#W.printed]:find("/fd tour", 1, true), "/fd help is grouped")
 	noErrors(W, "no errors or blocked actions")
+end
+
+---------------------------------------------------------------------------
+do
+	section("removed parts: settings saved by an older version still load")
+	-- Combo points, the form bar and click-to-heal frames were dropped for the game's own.
+	local W, ns = fresh(function()
+		ForeverDruidDB = { profiles = { Default = {
+			modules = { combopoints = { enabled = true, size = 20 }, formbar = { enabled = true },
+				healframes = { enabled = true, clicks = { left = "regrowth" } } },
+			layout = { stack = true, detached = { combopoints = true, formbar = true } },
+			positions = { combopoints = { "CENTER", "UIParent", "CENTER", 100, 0 }, healframes = { "CENTER", "UIParent", "CENTER", 0, 80 } },
+		} }, chars = {} }
+	end)
+	login(W)
+	W.Advance(5)
+	W.state.form = 1
+	W.Fire("UPDATE_SHAPESHIFT_FORM")
+	W.Advance(1)
+	W.Slash("unlock")
+	W.Advance(1)
+	W.Slash("lock")
+	W.Slash("status")
+	ForeverDruid_OpenQuickMenu()
+	check(W.ShowOptionsPanel(), "the settings build")
+	check(ns.modules.combopoints == nil and ns.anchors.powerbar:IsShown(), "the rest of the HUD shows as usual")
+	W.Slash("combo")
+	noErrors(W, "no errors from the leftover settings")
 end
