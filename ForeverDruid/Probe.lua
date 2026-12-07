@@ -99,7 +99,7 @@ local function CooldownSnapshot()
 	local spellID = ns.KnownSpell("barkskin") or ns.KnownSpell("innervate")
 	if spellID and C_Spell and C_Spell.GetSpellCooldown then
 		local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
-		if ok and type(info) == "table" then
+		if ok and type(info) == "table" and not ns.IsSecret(info) then
 			out.sample = { spellID = spellID, startTime = Describe(info.startTime), duration = Describe(info.duration) }
 		else
 			out.sample = { spellID = spellID, result = Describe(info) }

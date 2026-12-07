@@ -545,3 +545,93 @@ do
 	check(W.ShowOptionsPanel(), "the settings build without the Diagnostics section")
 	noErrors(W, "no errors")
 end
+---------------------------------------------------------------------------
+do
+	section("hostile client: every unit, aura, spell and item answer is a secret value")
+	local W, ns = fresh()
+	W.state.party = { party1 = { name = "Tankard", class = "WARRIOR", role = "TANK" },
+		party2 = { name = "Healbot", class = "PRIEST", role = "HEALER", dead = true } }
+	login(W)
+	W.Advance(5)
+	-- After login (the class check and the spellbook need real answers once), everything the
+	-- client could hide comes back secret. The stub's secret raises on arithmetic, comparison,
+	-- concatenation, indexing and calls, as the client's does.
+	local wrapped = 0
+	local function Hide(tbl, name)
+		local real = tbl[name]
+		if type(real) == "function" then
+			tbl[name] = function()
+				return W.Secret(), W.Secret(), W.Secret(), W.Secret()
+			end
+			wrapped = wrapped + 1
+		end
+	end
+	local keep = { UnitClass = true }
+	local names = {}
+	for name, value in pairs(_G) do
+		if type(name) == "string" and type(value) == "function" and not keep[name]
+			and (name:match("^Unit%u") or name:match("^GetInventory") or name == "GetComboPoints"
+				or name == "IsSpellInRange" or name == "GetSpellPowerCost" or name == "GetThreatStatusColor") then
+			names[#names + 1] = name
+		end
+	end
+	for _, name in ipairs(names) do
+		Hide(_G, name)
+	end
+	for _, api in ipairs({ C_UnitAuras, C_Spell, C_Item, C_Container, C_NamePlate }) do
+		local fields = {}
+		for name in pairs(api) do
+			fields[#fields + 1] = name
+		end
+		for _, name in ipairs(fields) do
+			Hide(api, name)
+		end
+	end
+	check(wrapped > 40, "hidden: " .. wrapped .. " client functions")
+
+	local function Fight()
+		W.Fire("PLAYER_TARGET_CHANGED")
+		W.Fire("UNIT_AURA", "player", { addedAuras = { { spellId = W.Secret(), name = W.Secret() } } })
+		W.Fire("UNIT_AURA", "target", W.Secret())
+		W.Fire("UNIT_AURA", "party1", { isFullUpdate = true })
+		W.Fire("UNIT_POWER_FREQUENT", "player", "ENERGY")
+		W.Fire("UNIT_POWER_FREQUENT", "player", "MANA")
+		W.Fire("UNIT_MAXPOWER", "player", "MANA")
+		W.Fire("UNIT_HEALTH", "party1")
+		W.Fire("UNIT_THREAT_SITUATION_UPDATE", "player")
+		W.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-1", 774)
+		W.Fire("SPELL_UPDATE_COOLDOWN")
+		W.Fire("SPELL_UPDATE_USABLE")
+		W.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+		W.Fire("GROUP_ROSTER_UPDATE")
+		W.Fire("BAG_UPDATE_DELAYED")
+		W.Advance(3)
+		W.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+	end
+	for form = 0, 3 do
+		W.state.form = form
+		W.Fire("UPDATE_SHAPESHIFT_FORM")
+		W.Advance(1)
+		Fight()
+		W.Fire("PLAYER_REGEN_DISABLED")
+		W.state.inCombat = true
+		Fight()
+		W.state.inCombat = false
+		W.Fire("PLAYER_REGEN_ENABLED")
+		W.Advance(2)
+	end
+	W.Slash("unlock")
+	W.Advance(1)
+	W.Slash("lock")
+	W.Slash("status")
+	W.Slash("pulls")
+	ForeverDruid_OpenQuickMenu()
+	W.ShowOptionsPanel()
+	W.ShowItemTooltip("item:new")
+	local shown = {}
+	for i = 1, math.min(#W.errors, 12) do
+		shown[#shown + 1] = tostring(W.errors[i])
+	end
+	check(#W.errors == 0, "no Lua errors out of combat or in it, in any form (" .. #W.errors .. "): " .. table.concat(shown, " || "))
+	check(#W.blocked == 0, "no blocked actions")
+end

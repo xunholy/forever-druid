@@ -71,8 +71,8 @@ local function MarkerFor(unit)
 	if m then
 		return m
 	end
-	local plate = C_NamePlate.GetNamePlateForUnit(unit)
-	if not plate then
+	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+	if not ok or ns.IsSecret(plate) or not plate then
 		return nil
 	end
 	m = markers[plate]
