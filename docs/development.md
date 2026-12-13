@@ -81,6 +81,7 @@ The `.toc` load order is the dependency order:
 | `Libs/` | Vendored LibStub and LibRangeCheck-3.0 (v39 from upstream main, MIT); see `NOTICE` |
 | `Widgets.lua` | The shared icon widget and its styles, usable/range tints, the ready pulse, preview samples |
 | `AggroData.lua` | `ns.aggro`: aggro radius estimate, Forever's detect-range auras, the pull log in `ForeverDruidProbe.aggro` and learning from it. `Modules/AggroRadius.lua` draws it on nameplates |
+| `DotData.lua` | `ns.dots`: your DoTs on each mob from your casts and `UNIT_COMBAT`, what they have left, and tick sizes learned from readable ticks or the damage meter. Ported from DoesItDie (MIT; see `NOTICE`), druid spells only. Display is `Modules/KillMarker.lua` |
 | `Modules/*.lua` | One file per HUD part, each registered with `ns.RegisterModule` |
 | `Probe.lua` | Snapshots of what the client exposes, capability checks, CPU use. Development only: it sits in the TOC's `#@do-not-package@` block and release zips leave it out, so nothing else may depend on it being loaded |
 | `Onboarding.lua` | Welcome tour, What's new (`ns.RELEASE_NOTES`), confirmation popups, windows |
@@ -107,6 +108,7 @@ commit `d9c22e3`).
 | Form bar | Removed | The client's stance bar lists your forms from `GetNumShapeshiftForms` (`Blizzard_ActionBar/Shared/StanceBar.lua:30-31`). Ours only added the mana cost, which the mana bar's shift marker and the Powershift pips already show |
 | Cooldowns, Buffs | Kept | The client's Cooldown Manager is on for Forever (`Blizzard_SettingsDefinitions_Frame/Camelot/InterfaceOverrides.lua:52-54`), but what it lists comes from game data the interface source doesn't show, and it doesn't switch rows by form. Check it in game before removing these |
 | Alerts | Kept | Nothing in the client warns before you lose aggro in Bear Form or when a Growl misses. Its spoken aggro alert (`Blizzard_CombatAudioAlerts/Blizzard_CombatAudioAlertManager.lua:1267-1270`) fires once you're targeted |
+| Kill marker | Added | Nothing in the client shows what your DoTs have left against a mob's health. The Cooldown Manager and nameplates show that a DoT is up and for how long, not what it will still deal |
 | HoT tracker (Party) | Kept | The party frames show buffs, but not a per-member row of your own HoTs with timers, or the Rebirth and Innervate hints |
 
 ### Modules

@@ -212,13 +212,14 @@ local MODULE_TITLES = {
 	targetauras = "My effects on target",
 	reminders = "Reminders",
 	aggroradius = "Aggro radius",
+	killmarker = "Kill marker",
 }
 ns.MODULE_TITLES = MODULE_TITLES
 
 -- Settings pages in a sensible reading order, grouped: the HUD column, combat helpers, group, extras.
 ns.PAGE_ORDER = {
 	"targetauras", "powerbar", "manabar", "fsr", "powershift", "cooldowns", "buffs",
-	"alerts", "aggroradius",
+	"alerts", "aggroradius", "killmarker",
 	"party",
 	"reminders",
 }
@@ -235,6 +236,7 @@ local MODULE_NOTES = {
 	buffs = "Clearcasting, Tiger's Fury, Barkskin, Enrage and other buffs, with timers.",
 	targetauras = "Your DoTs on an enemy target or your HoTs on a friendly one.",
 	reminders = "Out of combat only. Click a buff reminder to cast it.",
+	killmarker = "Marks on your target's health bar how much damage your bleeds and DoTs still have to deal. If its health ends inside the mark, they'll finish it, and a skull shows on the portrait. Rake, Rip, Pounce, Lacerate, Moonfire, Insect Swarm and Entangling Roots.", -- luacheck: no max line length
 	aggroradius = "A dot and the estimated aggro radius on each enemy nameplate: red when you're inside it, orange when you might be, yellow when you're close, green when you're clear. It learns each mob's real radius from the ones that pull you; a * marks a measured one.", -- luacheck: no max line length
 }
 ns.MODULE_NOTES = MODULE_NOTES
@@ -302,6 +304,9 @@ function ns.ModuleStatus(key)
 		local stats = ns.aggro.Stats()
 		note = stats.mobs > 0 and L["%d mobs measured from %d pulls"]:format(stats.mobs, stats.usable)
 			or L["learning from your pulls"]
+	elseif key == "killmarker" then
+		local learned = #ns.dots.Learned()
+		note = learned > 0 and L["%d tick sizes learned"]:format(learned) or L["learning your tick sizes"]
 	elseif key == "reminders" then
 		local count = ns.modules.reminders and ns.modules.reminders.active and #ns.modules.reminders.active or 0
 		note = count > 0 and (count .. " " .. L["showing now"]) or L["nothing to remind you about"]
@@ -559,6 +564,21 @@ local MODULE_PAGES = {
 		s:Check(L["Also when solo"], ModuleGetter("alerts", "threatSolo"), ModuleSetter("alerts", "threatSolo"))
 		s:Check(L["Play a sound"], ModuleGetter("alerts", "sound"), ModuleSetter("alerts", "sound"))
 		s:Slider(L["Icon size"], 24, 80, 1, ModuleGetter("alerts", "size"), ModuleSetter("alerts", "size"))
+	end,
+	killmarker = function(s)
+		s:Check(L["Mark the damage on the health bar"], ModuleGetter("killmarker", "marker"), ModuleSetter("killmarker", "marker"))
+		s:Check(L["Skull on the portrait when it's enough to kill"], ModuleGetter("killmarker", "icon"),
+			ModuleSetter("killmarker", "icon"))
+		s:Note(L["The game hides your target's health from addons, so this never reads it: the game's own bars do the comparing. It starts from each spell's tooltip, which leaves out your attack and spell power, and learns the real size of your ticks as you fight. Until it has, the mark runs short. It leaves out crits and anything that might not have landed, so it calls a kill late sooner than early."]) -- luacheck: no max line length
+		s:Button(L["What has it learned?"], 180, function()
+			for _, line in ipairs(ns.modules.killmarker.Summary()) do
+				ns.Print(line)
+			end
+		end)
+		s:Button(L["Forget learned sizes"], 180, function()
+			ns.dots.Reset()
+			ns.Print(L["learned tick sizes cleared"])
+		end)
 	end,
 	aggroradius = function(s)
 		s:Check(L["Show the radius in yards"], ModuleGetter("aggroradius", "showText"), ModuleSetter("aggroradius", "showText"),

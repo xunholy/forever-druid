@@ -3,6 +3,10 @@
 ## Unreleased
 
 **New**
+- Kill marker (off by default; its own settings page): marks on your target's health bar how much
+  damage your bleeds and DoTs still have to deal, with a skull on the portrait once that's enough
+  to kill it. It learns the real size of your ticks as you fight. `/fd kill` shows what it knows.
+  Ported from DoesItDie by Joe Greive (MIT), for a druid's spells only.
 - Reminders for your party (off by default; Reminders settings): an icon for each party member
   in sight without Mark of the Wild, and for a tank without Thorns. Click it to cast on them.
   Out of combat only, and it says nothing when the game hides their buffs.
