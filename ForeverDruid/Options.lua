@@ -742,6 +742,9 @@ local MODULE_PAGES = {
 	end,
 }
 
+-- Parts drawn on the game's own frames: there's nothing of ours to drag.
+local NOT_MOVABLE = { aggroradius = true, killmarker = true }
+
 local function ModulePage(key)
 	local title = L[MODULE_TITLES[key]]
 	local panel, b = NewPage(title, title, L[MODULE_NOTES[key]])
@@ -760,7 +763,7 @@ local function ModulePage(key)
 		MODULE_PAGES[key](b)
 	end
 	b:Space(10)
-	if key ~= "aggroradius" then -- the aggro radius lives on nameplates
+	if not NOT_MOVABLE[key] then
 		b:Button(L["Move it..."], 180, function()
 			if not ns.db.modules[key].enabled then
 				ns.SetModuleEnabled(key, true)
