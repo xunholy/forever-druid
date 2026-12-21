@@ -166,7 +166,7 @@ end
 -- Key Bindings > AddOns > ForeverDruid (Bindings.xml calls these).
 BINDING_HEADER_FOREVERDRUID = ns.DISPLAY_NAME
 BINDING_NAME_FOREVERDRUID_UNLOCK = L["Unlock / lock the HUD"]
-BINDING_NAME_FOREVERDRUID_MENU = L["Quick settings menu"]
+BINDING_NAME_FOREVERDRUID_MENU = L["Minimap menu"]
 BINDING_NAME_FOREVERDRUID_OPTIONS = L["All settings"]
 
 function ForeverDruid_ToggleUnlock()

@@ -15,7 +15,8 @@ ns.RELEASE_NOTES = {
 		"Your bleeds, HoTs, buffs and Clearcasting now show properly during a fight, including ones gained mid-fight. So do missing debuffs and \"Let it bleed\".", -- luacheck: no max line length
 		"Unlocking the HUD brings up a small bar with Done, Grid, Sample icons and Reset. Starting a fight locks it for you.",
 		"Every settings page has a Move it button and a Reset this page button.",
-		"Profiles switch straight away, with no reload. Make, pick and copy them from the settings or the minimap menu.",
+		"Profiles switch straight away, with no reload. Make and pick them on the main settings page.",
+		"The minimap menu is now just All settings and Move the HUD. Everything it used to hold is in the settings.",
 		"If you fade the HUD out of combat, it comes back when you target an enemy or Prowl.",
 		"Mark of the Wild and Thorns reminders show up two minutes before the buff runs out. The time is on the Reminders page.",
 	} },
@@ -169,8 +170,8 @@ function ns.ShowTour()
 		tour = Window("ForeverDruidTour", L["Welcome to Forever Druid"], 460, 330)
 		tour.body:SetText(Bullets({
 			L["Your druid HUD sits under your character. It lines itself up and changes with your form: mana and energy in Cat Form, rage tools in Bear Form, healing cooldowns in caster form."], -- luacheck: no max line length
-			L["Click the cat icon on your minimap for quick settings. Right-click it to unlock, then drag any piece to move the whole HUD."],
-			L["Shift-click the icon, or type /fd config, for every setting."],
+			L["Right-click the cat icon on your minimap to move the HUD: drag any piece to move it all, then click Done."],
+			L["Left-click the icon, or type /fd config, for the settings. Each part of the HUD has its own page, and hovering an option explains it."],
 			L["Reminders above your character show missing buffs and low reagents. Click one to cast it."],
 		}))
 		local showMe = Button(tour, L["Show me"], 120, function()
@@ -299,7 +300,7 @@ local chooser
 function ns.ShowPlaystyle(thenTour)
 	if not chooser then
 		chooser = Window("ForeverDruidPlaystyle", L["How do you play?"], 470, 436)
-		chooser.body:SetText(L["Pick the closest; it only decides which parts of the HUD are on. You can change any of it later, or pick again from the minimap menu."]) -- luacheck: no max line length
+		chooser.body:SetText(L["Pick the closest; it only decides which parts of the HUD are on. You can change any of it later, or pick again from the settings."]) -- luacheck: no max line length
 		local macros = CreateFrame("CheckButton", nil, chooser, "UICheckButtonTemplate")
 		macros:SetPoint("BOTTOMLEFT", 14, 12)
 		macros:SetChecked(false) -- macros are opt-in

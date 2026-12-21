@@ -477,7 +477,7 @@ local function MainPage()
 		else
 			ns.db.minimap.hide = not value
 		end
-	end, L["The cat icon on the minimap: left-click for quick settings, right-click to unlock, shift-click for this panel. Forever Druid is also in the minimap addon menu."]) -- luacheck: no max line length
+	end, L["The cat icon on the minimap: left-click for a way into these settings, right-click to move the HUD. If you hide it, /fd config opens this window. Forever Druid is also in the minimap addon menu."]) -- luacheck: no max line length
 
 	b:Check(L["Druid values in item tooltips"], function()
 		return ns.db.tooltips.enabled
@@ -536,7 +536,7 @@ local function MainPage()
 	b:Button(L["What's new"], 180, function()
 		ns.ShowWhatsNew()
 	end)
-	b:Note(L["Key bindings for unlock, quick settings and this panel are under Key Bindings > AddOns > Forever Druid."])
+	b:Note(L["Key bindings for unlock, the minimap menu and this window are under Key Bindings > AddOns > Forever Druid."])
 
 	-- The probe is a development tool, left out of release builds.
 	if ns.TakeSnapshot then
@@ -723,6 +723,7 @@ local MODULE_PAGES = {
 			L["Shows after each even level until you open a druid trainer."])
 		s:Check(L["Bear and Cat Form class quests"], ModuleGetter("reminders", "formQuests"), ModuleSetter("reminders", "formQuests"),
 			L["From level 10 (Bear Form) and 20 (Cat Form) until you have the form."])
+		s:Check(L["Unspent talent points"], ModuleGetter("reminders", "talents"), ModuleSetter("reminders", "talents"))
 		s:Header(L["Restock at vendors"])
 		s:Check(L["Buy reagents when I open a vendor"], function()
 			return ns.db.restock.enabled

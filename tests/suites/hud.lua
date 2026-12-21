@@ -149,7 +149,7 @@ end
 ---------------------------------------------------------------------------
 do
 	local W, ns = fresh()
-	section("minimap button and quick settings menu")
+	section("minimap button and its menu")
 	login(W)
 	local button = _G.ForeverDruidMinimapButton
 	check(button and button:IsShown(), "druid gets a minimap button")
@@ -168,36 +168,31 @@ do
 
 	button:GetScript("OnClick")(button, "LeftButton")
 	local menu = W.lastMenu
-	check(menu and menu:Find("Forever Druid"), "left-click opens the quick menu")
+	check(menu and menu:Find("Forever Druid"), "left-click opens the menu")
 
-	local entry = menu:Find("HUD parts", "Powershift")
-	check(entry and entry:Selected(), "HUD parts > Powershift is ticked")
-	entry:Click()
-	check(not ns.db.modules.powershift.enabled and not ns.anchors.powershift:IsShown(), "unticking turns the part off")
-	entry:Click()
-	check(ns.db.modules.powershift.enabled, "ticking turns it back on")
+	check(#menu.children == 3 and menu:Find("All settings...") and menu:Find("Move the HUD"),
+		"which is a title and two lines: the settings and moving the HUD")
+	local opened = 0
+	local open = ns.OpenOptions
+	ns.OpenOptions = function()
+		opened = opened + 1
+	end
+	menu:Find("All settings..."):Click()
+	ns.OpenOptions = open
+	check(opened == 1, "All settings opens them")
+	menu:Find("Move the HUD"):Click()
+	check(ns.db.unlocked, "Move the HUD unlocks")
+	button:GetScript("OnClick")(button, "LeftButton")
+	W.lastMenu:Find("Done moving"):Click()
+	check(not ns.db.unlocked, "Done moving locks")
 
-	menu:Find("Look", "HUD size", "125%"):Click()
-	check(ns.db.scale == 1.25 and rawget(ns.root, "_scale") == 1.25, "HUD size 125% applies")
-	check(menu:Find("Look", "HUD size", "125%"):Selected() and not menu:Find("Look", "HUD size", "100%"):Selected(), "size radio shows the current choice")
-
-	menu:Find("Look", "Out of combat", "Faded"):Click()
+	ns.SetModuleEnabled("powershift", false)
+	check(not ns.anchors.powershift:IsShown(), "a part switched off is hidden")
+	ns.SetModuleEnabled("powershift", true)
+	ns.db.scale, ns.db.fadeOutOfCombat = 1.25, 0.6
+	ns.ApplyScales()
 	W.Advance(0.6)
-	check(ns.db.fadeOutOfCombat == 0.6 and ns.anchors.cooldowns:GetAlpha() == 0.6, "fade out of combat applies")
-
-	menu:Find("Reminders", "Thorns", "Always"):Click()
-	check(ns.db.modules.reminders.thorns == true, "Thorns: Always")
-	menu:Find("Reminders", "Thorns", "Never"):Click()
-	check(not ns.db.modules.reminders.thorns and not ns.db.modules.reminders.thornsInBear, "Thorns: Never")
-	check(menu:Find("Reminders", "Thorns", "Never"):Selected(), "Thorns radio reflects the setting")
-
-	menu:Find("Look", "Mana bar", "Text", "percent"):Click()
-	check(ns.db.modules.manabar.text == "percent", "mana bar text from the menu")
-
-	menu:Find("Unlock to move"):Click()
-	check(ns.db.unlocked, "menu unlock")
-	menu:Find("Unlock to move"):Click()
-	check(not ns.db.unlocked, "menu lock")
+	check(rawget(ns.root, "_scale") == 1.25 and ns.anchors.cooldowns:GetAlpha() == 0.6, "HUD size and out-of-combat fade apply")
 
 	button:GetScript("OnClick")(button, "RightButton")
 	check(ns.db.unlocked, "right-click unlocks")
@@ -210,19 +205,17 @@ do
 	check(W.lastMenu == nil, "shift-click opens the full settings instead of the menu")
 
 	ForeverDruid_OnAddonCompartmentClick("ForeverDruid", "LeftButton", UIParent)
-	check(W.lastMenu and W.lastMenu:Find("HUD parts"), "the addon menu entry opens the same quick menu")
+	check(W.lastMenu and W.lastMenu:Find("All settings..."), "the addon menu entry opens the same menu")
 
-	menu:Find("Profile", "New profile..."):Click()
+	ns.db.modules.manabar.text = "percent"
+	ns.NewProfile()
 	W.AcceptPopup("Raid")
 	check(ns.profileName == "Raid" and ns.db.modules.manabar.text == "percent", "New profile: a copy of the current one, in use at once")
-	W.lastMenu = nil
-	button:GetScript("OnClick")(button, "LeftButton")
-	menu = W.lastMenu
-	menu:Find("Profile", "Default"):Click()
-	check(ns.profileName == "Default" and not W.reloaded, "picking a profile switches without a reload")
+	ns.UseProfile("Default")
+	check(ns.profileName == "Default" and not W.reloaded, "switching back needs no reload")
 
-	menu:Find("Hide this minimap button"):Click()
-	check(ns.db.minimap.hide and not button:IsShown(), "hide from the menu")
+	ns.SetMinimapButtonShown(false)
+	check(ns.db.minimap.hide and not button:IsShown(), "can be hidden")
 	W.Slash("minimap")
 	check(not ns.db.minimap.hide and button:IsShown(), "/fd minimap brings it back")
 	check(W.ShowOptionsPanel(), "options panel with the minimap setting shows")
@@ -373,7 +366,7 @@ do
 	check(ns.db.unlocked, "unlock keybinding")
 	ForeverDruid_ToggleUnlock()
 	ForeverDruid_OpenQuickMenu()
-	check(W.lastMenu and W.lastMenu:Find("HUD parts"), "quick-menu keybinding")
+	check(W.lastMenu and W.lastMenu:Find("All settings..."), "menu keybinding")
 	check(BINDING_NAME_FOREVERDRUID_UNLOCK and BINDING_HEADER_FOREVERDRUID == "Forever Druid", "keybinding names defined")
 	local f = io.open("ForeverDruid/Bindings.xml")
 	local xml = f and f:read("*a") or ""

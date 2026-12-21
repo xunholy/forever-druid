@@ -33,9 +33,9 @@
 
 **Changed**
 - Profiles apply at once: no `/reload` after switching, copying, resetting or importing. The settings
-  page and minimap menu can create them.
-- The minimap menu is reordered: unlock, play style, role and HUD parts first. Mana bar options are
-  under Look; the grid and sample icons are on the move bar.
+  page can create them.
+- The minimap menu is two lines: All settings and Move the HUD. Everything else it held is in the
+  settings window, including the unspent talent points reminder, which used to be only in the menu.
 - The alert sound is for losing aggro and a missed Growl only. The game doesn't tell addons when a
   proc arrives in combat.
 - Sliders and dropdowns in the settings are the game's current ones. The old slider came from a

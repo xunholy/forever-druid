@@ -29,8 +29,8 @@ explanation. The [commands page](commands.md) lists the slash commands.
 On your first login Forever Druid asks **how you play**: levelling, Feral damage, tank, healer or
 Balance. Your choice switches on the parts that matter for it and off the rest, sets your
 caster-form role and (if you tick the box) creates the matching macros. Then a short tour
-shows where things are. Change your mind any time: **Play style** in the minimap menu, **Choose how
-you play...** in the settings, or `/fd style`.
+shows where things are. Change your mind any time: **Choose how you play...** in the
+settings, or `/fd style`.
 
 The main settings page opens with **At a glance**: every part with an on/off box, a one-line status
 ("learning in Cat Form", "not offered by this client", "7 created") and a button to its own page.
@@ -76,13 +76,12 @@ give it its own spot or put it back in the column, reset its position. Hovering 
 
 Click **Done** to lock it again, or right-click the minimap icon, or type `/fd lock`. A fight locks
 it for you, and you can't unlock during one. Key
-bindings for unlock, the quick menu and the settings panel are under **Key Bindings > AddOns**.
+bindings for unlock, the minimap menu and the settings panel are under **Key Bindings > AddOns**.
 
-**Quick settings.** Left-click the minimap icon for a menu covering most day-to-day changes:
-unlocking, play style, role and HUD parts at the top, then submenus for look, reminders, spells and
-macros, and profiles. The same menu opens from Forever Druid's entry in the minimap addon menu. Shift-click the icon for the full
-settings. Drag the icon round the minimap to move it; hide it from its own menu and bring it back
-with `/fd minimap`.
+**The minimap icon.** Left-click it for **All settings...** and **Move the HUD**; everything else is
+in the settings window. Right-click goes straight to moving, Shift-click straight to the settings.
+The same menu opens from Forever Druid's entry in the minimap addon menu. Drag the icon round the
+minimap to move it. Hide it with **Show the minimap button** in the settings, or `/fd minimap`.
 
 ## Cat Form
 
@@ -132,7 +131,7 @@ under your mouse (FD Growl taunts that one first), and not if you've changed tar
 
 Your caster-form role decides the cooldown row. By default it comes from your talents (a split
 within two points counts as Feral, since that's usually a levelling druid); pick Healer, Balance
-or Feral yourself under **Role** in the settings or the quick menu. Cat and Bear Form always use
+or Feral yourself under **Role** in the settings. Cat and Bear Form always use
 their own role.
 
 **Five-second rule.** Spending mana pauses your normal mana regeneration for five seconds. A thin
@@ -293,7 +292,7 @@ reagent to the amounts you set, only what you can afford.
 ## Macros
 
 Macros are opt-in: nothing is written until you turn on **Create and update my druid macros** (on
-the Macros settings page, in the quick menu, or with `/fd macros on`) and tick the macros you want.
+the Macros settings page, or with `/fd macros on`) and tick the macros you want.
 Forever Druid then writes those "FD ..." macros into your macro slots once you know their spells,
 and keeps them up to date:
 
@@ -427,7 +426,7 @@ Two settings on the main page, both off by default:
 
 Settings are stored in profiles shared across characters; everyone starts on `Default`.
 Pick a profile, or make a new one from a copy of the current one, under **Profiles** on the main
-settings page or in the minimap menu; it applies straight away. `/fd profile use Tank` does the same.
+settings page; it applies straight away. `/fd profile use Tank` does the same.
 See [commands](commands.md#profiles) for copy, reset and delete. Profiles can't be changed during
 combat.
 

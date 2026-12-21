@@ -39,7 +39,7 @@ if not ns.supported then
 	ForeverDruid_OnAddonCompartmentEnter, ForeverDruid_OnAddonCompartmentLeave = Quiet, Quiet
 	BINDING_HEADER_FOREVERDRUID = "Forever Druid"
 	BINDING_NAME_FOREVERDRUID_UNLOCK = L["Unlock / lock the HUD"]
-	BINDING_NAME_FOREVERDRUID_MENU = L["Quick settings menu"]
+	BINDING_NAME_FOREVERDRUID_MENU = L["Minimap menu"]
 	BINDING_NAME_FOREVERDRUID_OPTIONS = L["All settings"]
 	SLASH_FOREVERDRUID1, SLASH_FOREVERDRUID2 = "/fd", "/foreverdruid"
 	SlashCmdList.FOREVERDRUID = Explain
@@ -1128,7 +1128,7 @@ end
 -- Addon compartment (the minimap addon menu)
 ---------------------------------------------------------------------------
 
--- Same actions as the minimap button (MinimapButton.lua): quick menu, unlock, full settings.
+-- Same actions as the minimap button (MinimapButton.lua): menu, unlock, settings.
 function ForeverDruid_OnAddonCompartmentClick(_, mouseButton, menuFrame)
 	if ns.LauncherClick then
 		ns.LauncherClick(menuFrame, mouseButton)

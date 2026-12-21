@@ -83,5 +83,5 @@ Part names for `/fd toggle`: `manabar`, `powerbar`, `fsr` (five-second rule),
 Under **Key Bindings > AddOns > Forever Druid**:
 
 - **Unlock / lock the HUD**
-- **Quick settings menu**
+- **Minimap menu**
 - **All settings**

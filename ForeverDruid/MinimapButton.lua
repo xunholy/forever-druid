@@ -1,9 +1,9 @@
--- A druid icon on the minimap ring with a quick settings menu.
---   Left-click: quick menu (what's shown, size, fading, layout, reminders, profiles)
+-- A druid icon on the minimap ring. Settings live in the settings window; this only gets you there.
+--   Left-click: a two-line menu (all settings, move the HUD)
 --   Right-click: unlock / lock the HUD for moving
---   Shift-click: the full options panel
+--   Shift-click: straight to the settings
 --   Drag: move the icon around the ring
--- The addon menu entry (minimap addon compartment) opens the same quick menu.
+-- The addon menu entry (minimap addon compartment) does the same.
 
 local _, ns = ...
 if not ns.supported then
@@ -15,266 +15,36 @@ local button
 local atan2 = math.atan2 or math.atan -- WoW's Lua 5.1 has atan2; 5.3+ folds it into atan
 
 ---------------------------------------------------------------------------
--- Quick menu
+-- The menu. Kept to two lines on purpose: a new option belongs on a settings page.
 ---------------------------------------------------------------------------
-
-local function Refresh(key)
-	local module = ns.modules[key]
-	if module and module.enabled and module.Refresh then
-		local ok, err = pcall(module.Refresh, module)
-		if not ok then
-			ns.ReportError(err)
-		end
-	end
-end
-
-local function ModuleOption(key, field)
-	return function()
-		return ns.db.modules[key][field]
-	end, function()
-		ns.db.modules[key][field] = not ns.db.modules[key][field]
-		Refresh(key)
-	end
-end
-
-local function Percent(value)
-	return ("%d%%"):format(math.floor(value * 100 + 0.5))
-end
-
-local SIZES = { 0.8, 0.9, 1, 1.1, 1.25, 1.5 }
-local FADES = { { 1, "Fully visible" }, { 0.6, "Faded" }, { 0.3, "Faint" }, { 0, "Hidden" } }
-local THORNS = {
-	{ "never", "Never", false, false },
-	{ "bear", "In Bear Form", false, true },
-	{ "always", "Always", true, true },
-}
-
-local function ThornsMode()
-	local cfg = ns.db.modules.reminders
-	if cfg.thorns then
-		return "always"
-	end
-	return cfg.thornsInBear and "bear" or "never"
-end
-
--- Builds the menu into a rootDescription from Blizzard's Menu system. Kept separate from the
--- opening code so the tests can walk it.
-local PART_GROUPS = {
-	{ "Cat & Bear", { "powerbar", "manabar", "powershift" } },
-	{ "Combat", { "targetauras", "cooldowns", "buffs", "alerts", "fsr", "killmarker" } },
-	{ "Group", { "party" } },
-	{ "Extras", { "reminders" } },
-}
-
-local function PlaystyleLabel()
-	for _, style in ipairs(ns.PLAYSTYLES or {}) do
-		if style.key == ns.db.playstyle then
-			return L[style.label]
-		end
-	end
-	return L["not chosen"]
-end
 
 -- Builds the menu into a rootDescription from Blizzard's Menu system. Kept separate from the
 -- opening code so the tests can walk it.
 function ns.BuildQuickMenu(root)
-	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
-
-	-- What people reach for most comes first.
-	root:CreateCheckbox(L["Unlock to move"], function()
-		return ns.db.unlocked
-	end, function()
-		ns.SetUnlocked(not ns.db.unlocked)
-	end)
-	local style = root:CreateButton(L["Play style"] .. ": " .. PlaystyleLabel())
-	for _, entry in ipairs(ns.PLAYSTYLES or {}) do
-		style:CreateRadio(L[entry.label], function()
-			return ns.db.playstyle == entry.key
-		end, function()
-			ns.ApplyPlaystyle(entry.key, false)
-		end)
-	end
-	style:CreateDivider()
-	style:CreateButton(L["Choose with descriptions and macros..."], function()
-		ns.ShowPlaystyle()
-	end)
-	local role = root:CreateButton(L["Caster-form role"] .. ": " .. L[ns.db.role])
-	for _, value in ipairs(ns.CASTER_ROLES) do
-		role:CreateRadio(L[value], function()
-			return ns.db.role == value
-		end, function()
-			ns.db.role = value
-			ns.UpdateRole()
-		end)
-	end
-
-	local parts = root:CreateButton(L["HUD parts"])
-	for _, group in ipairs(PART_GROUPS) do
-		parts:CreateTitle(L[group[1]])
-		for _, key in ipairs(group[2]) do
-			if ns.modules[key] then
-				parts:CreateCheckbox(L[ns.MODULE_TITLES[key] or key], function()
-					return ns.db.modules[key].enabled
-				end, function()
-					ns.SetModuleEnabled(key, not ns.db.modules[key].enabled)
-				end)
-			end
-		end
-	end
-
-	root:CreateDivider()
-
-	local look = root:CreateButton(L["Look"])
-	local size = look:CreateButton(L["HUD size"])
-	for _, value in ipairs(SIZES) do
-		size:CreateRadio(Percent(value), function()
-			return math.abs((ns.db.scale or 1) - value) < 0.001
-		end, function()
-			ns.db.scale = value
-			ns.ApplyScales()
-		end)
-	end
-	local icons = look:CreateButton(L["Icon style"])
-	for _, value in ipairs(ns.ICON_STYLES) do
-		icons:CreateRadio(L[value], function()
-			return ns.db.style.icons == value
-		end, function()
-			ns.db.style.icons = value
-			ns.RestyleAll()
-		end)
-	end
-	local fade = look:CreateButton(L["Out of combat"])
-	for _, option in ipairs(FADES) do
-		fade:CreateRadio(L[option[2]], function()
-			return math.abs((ns.db.fadeOutOfCombat or 1) - option[1]) < 0.001
-		end, function()
-			ns.db.fadeOutOfCombat = option[1]
-			ns.UpdateVisibility()
-		end)
-	end
-	fade:CreateCheckbox(L["Fully visible with an enemy targeted"], function()
-		return ns.db.wakeOnTarget
-	end, function()
-		ns.db.wakeOnTarget = not ns.db.wakeOnTarget
-		ns.UpdateVisibility()
-	end)
-	fade:CreateCheckbox(L["Hide while mounted"], function()
-		return ns.db.hideWhenMounted
-	end, function()
-		ns.db.hideWhenMounted = not ns.db.hideWhenMounted
-		ns.UpdateVisibility()
-		Refresh("reminders")
-	end)
-	fade:CreateCheckbox(L["Hide cooldowns out of combat"], ModuleOption("cooldowns", "hideOutOfCombat"))
-	look:CreateCheckbox(L["Stack automatically"], function()
-		return ns.db.layout.stack
-	end, function()
-		ns.SetStackEnabled(not ns.db.layout.stack)
-	end)
-	local forms = look:CreateButton(L["Mana bar"])
-	forms:CreateCheckbox(L["Show in every form"], ModuleOption("manabar", "alwaysShow"))
-	local text = forms:CreateButton(L["Text"])
-	for _, mode in ipairs(ns.modules.manabar.TEXT_MODES or {}) do
-		text:CreateRadio(L[mode], function()
-			return ns.db.modules.manabar.text == mode
-		end, function()
-			ns.db.modules.manabar.text = mode
-			Refresh("manabar")
-		end)
-	end
-
-	local reminders = root:CreateButton(L["Reminders"])
-	reminders:CreateCheckbox(L["Click a reminder to cast it"], ModuleOption("reminders", "clickToCast"))
-	reminders:CreateCheckbox(L["Mark of the Wild"], ModuleOption("reminders", "markOfTheWild"))
-	local thorns = reminders:CreateButton(L["Thorns"])
-	for _, option in ipairs(THORNS) do
-		thorns:CreateRadio(L[option[2]], function()
-			return ThornsMode() == option[1]
-		end, function()
-			ns.db.modules.reminders.thorns = option[3]
-			ns.db.modules.reminders.thornsInBear = option[4]
-			Refresh("reminders")
-		end)
-	end
-	reminders:CreateCheckbox(L["Low reagents"], ModuleOption("reminders", "reagents"))
-	reminders:CreateCheckbox(L["Ley line (Skyborne)"], ModuleOption("reminders", "attuned"))
-	reminders:CreateCheckbox(L["Trainer visit after levelling up"], ModuleOption("reminders", "trainer"))
-	reminders:CreateCheckbox(L["Bear and Cat Form class quests"], ModuleOption("reminders", "formQuests"))
-	reminders:CreateCheckbox(L["Unspent talent points"], ModuleOption("reminders", "talents"))
-	reminders:CreateCheckbox(L["Restock reagents at vendors"], function()
-		return ns.db.restock.enabled
-	end, function()
-		ns.db.restock.enabled = not ns.db.restock.enabled
-	end)
-
-	local spells = root:CreateButton(L["Spells & macros"])
-	spells:CreateCheckbox(L["Highest ranks on my action bars"], function()
-		return ns.db.ranks.auto
-	end, function()
-		ns.db.ranks.auto = not ns.db.ranks.auto
-		if ns.db.ranks.auto then
-			ns.ranks.Upgrade()
-		end
-	end)
-	spells:CreateCheckbox(L["Druid values in item tooltips"], function()
-		return ns.db.tooltips.enabled
-	end, function()
-		ns.db.tooltips.enabled = not ns.db.tooltips.enabled
-	end)
-	local macros = spells:CreateButton(L["Macros"])
-	macros:CreateCheckbox(L["Create and update my druid macros"], function()
-		return ns.db.macros.manage
-	end, function()
-		ns.macros.SetManaged(not ns.db.macros.manage)
-	end)
-	if ns.db.macros.manage then
-		macros:CreateDivider()
-		for _, def in ipairs(ns.macros.LIST) do
-			local _, state = ns.MacroStatusText(def.key)
-			if state == "ready" or state == "edited" then
-				-- Click to put it on the cursor, then click an action bar slot.
-				macros:CreateButton(L["Pick up"] .. ": " .. def.name, function()
-					ns.macros.PickUp(def.key)
-				end)
-			end
-		end
-	end
-	macros:CreateButton(L["Macro settings..."], function()
-		ns.OpenOptions(ns.macrosCategory)
-	end)
-
-	local profiles = root:CreateButton(L["Profile"] .. ": " .. tostring(ns.profileName))
-	for _, name in ipairs(ns.ProfileNames()) do
-		profiles:CreateRadio(name, function()
-			return ns.profileName == name
-		end, function()
-			if name ~= ns.profileName and ns.UseProfile(name) then
-				ns.Print(L["switched to profile"] .. " " .. name)
-			end
-		end)
-	end
-	profiles:CreateDivider()
-	profiles:CreateButton(L["New profile..."], ns.NewProfile)
-	profiles:CreateButton(L["Share this profile..."], function()
-		ns.ShowShareWindow("export")
-	end)
-	profiles:CreateButton(L["Import a profile..."], function()
-		ns.ShowShareWindow("import")
-	end)
-
-	root:CreateDivider()
+	root:CreateTitle(ns.DISPLAY_NAME)
 	root:CreateButton(L["All settings..."], function()
 		ns.OpenOptions()
 	end)
-	root:CreateButton(L["Hide this minimap button"], function()
-		ns.SetMinimapButtonShown(false)
-		ns.Print(L["minimap button hidden - /fd minimap brings it back"])
-	end)
+	if ns.db.unlocked then
+		root:CreateButton(L["Done moving"], function()
+			ns.SetUnlocked(false)
+		end)
+	else
+		root:CreateButton(L["Move the HUD"], function()
+			ns.StartMoving()
+		end)
+	end
 end
 
 ---------------------------------------------------------------------------
 -- A HUD piece's own help and menu (while unlocked)
 ---------------------------------------------------------------------------
+
+local SIZES = { 0.8, 0.9, 1, 1.1, 1.25, 1.5 }
+
+local function Percent(value)
+	return ("%d%%"):format(math.floor(value * 100 + 0.5))
+end
 
 function ns.ShowPieceTooltip(anchor)
 	local key = anchor.fdKey
@@ -390,9 +160,8 @@ end
 local function ShowTooltip(owner)
 	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
 	GameTooltip:SetText(ns.DISPLAY_NAME .. " " .. ns.VERSION)
-	GameTooltip:AddLine(L["Left-click: quick settings"], 1, 1, 1)
-	GameTooltip:AddLine(L["Right-click: unlock / lock to move the HUD"], 1, 1, 1)
-	GameTooltip:AddLine(L["Shift-click: all settings"], 1, 1, 1)
+	GameTooltip:AddLine(L["Left-click: settings"], 1, 1, 1)
+	GameTooltip:AddLine(L["Right-click: move the HUD, or lock it again"], 1, 1, 1)
 	GameTooltip:AddLine(L["Drag: move this button"], 0.7, 0.7, 0.7)
 	GameTooltip:Show()
 end

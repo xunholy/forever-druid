@@ -237,16 +237,10 @@ do
 		_G.ForeverDruidPlaystyle:Hide()
 	end
 
-	-- Play style from the quick menu.
-	ForeverDruid_OpenQuickMenu()
-	W.lastMenu:Find("Play style", "Tank (Bear Form)"):Click()
+	ns.ApplyPlaystyle("bear", false)
 	check(ns.db.playstyle == "bear" and not ns.db.modules.fsr.enabled and ns.db.modules.alerts.enabled,
 		"Tank: five-second rule off, alerts on")
-	check(ns.db.macros.manage == false, "picking from the menu doesn't touch macros")
-	ForeverDruid_OpenQuickMenu()
-	check(W.lastMenu:Find("Play style"):Find("Tank (Bear Form)"):Selected(), "the menu shows the current play style")
-	check(W.lastMenu:Find("HUD parts", "Powershift") and W.lastMenu:Find("Spells & macros", "Macros"),
-		"parts and spells are grouped in submenus")
+	check(ns.db.macros.manage == false, "macros untouched unless asked for")
 	W.Fire("PLAYER_REGEN_DISABLED")
 	W.state.inCombat = true
 	check(ns.ApplyPlaystyle("healer") == false and ns.db.playstyle == "bear", "can't switch play style mid-fight")

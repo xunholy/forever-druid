@@ -98,7 +98,7 @@ The `.toc` load order is the dependency order:
 | `Tooltip.lua` | Druid values on item tooltips |
 | `Commands.lua` | Slash commands (`/fd ...`) and key bindings |
 | `Options.lua` | The settings pages |
-| `MinimapButton.lua` | Minimap button and quick settings menu |
+| `MinimapButton.lua` | Minimap button and its menu, and the menu of an unlocked piece |
 
 ### What the game already does
 

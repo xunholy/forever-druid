@@ -84,9 +84,9 @@ itself up for that.
 
 | Do this | To |
 |---|---|
-| Click the cat icon on the minimap | Open quick settings |
-| Right-click it | Unlock the HUD and drag things |
-| Shift-click it, or type `/fd config` | Open every setting |
+| Click the cat icon on the minimap | Open the settings, or move the HUD |
+| Right-click it | Unlock the HUD and drag things, or lock it again |
+| Shift-click it, or type `/fd config` | Go straight to the settings |
 | Type `/fd` | List the commands |
 
 Turn off other druid mana bars, which Forever Druid replaces. Rotation helpers such
