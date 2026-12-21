@@ -42,6 +42,7 @@ local function Help()
 	ns.Print("|cffffd100" .. L["Profiles and help"] .. "|r")
 	Line("/fd profile [list | use | copy | reset | delete | export | import]")
 	Line("/fd pulls [reset] - " .. L["what the aggro radius has learned from your pulls"])
+	Line("/fd kill [reset] - " .. L["what the kill marker counts on your target and has learned"])
 	Line("/fd tour   /fd whatsnew" .. (ns.TakeSnapshot and "   /fd probe" or ""))
 end
 
@@ -54,11 +55,12 @@ local PAGE_ALIASES = {
 	target = "targetauras", dots = "targetauras", bleed = "targetauras", debuffs = "targetauras",
 	alert = "alerts", aggro = "alerts",
 	radius = "aggroradius", aggroradius = "aggroradius", nameplates = "aggroradius",
+	killmarker = "killmarker", skull = "killmarker", marker = "killmarker",
 	remind = "reminders", reminder = "reminders", fsr = "fsr", regen = "fsr",
 }
 
 local KNOWN_COMMANDS = { "config", "options", "unlock", "lock", "reset", "status", "probe", "profile", "toggle", "cd",
-	"stack", "grid", "minimap", "macros", "ranks", "tour", "whatsnew", "style", "help", "pulls" }
+	"stack", "grid", "minimap", "macros", "ranks", "tour", "whatsnew", "style", "help", "pulls", "kill" }
 
 -- Edit distance where swapping two neighbouring letters ("rnaks") counts as one typo.
 local function Distance(a, b)
@@ -302,6 +304,15 @@ SlashCmdList.FOREVERDRUID = function(input)
 			ns.Print(L["pull log and learned aggro radii cleared"])
 		else
 			for _, line in ipairs(ns.aggro.Summary()) do
+				ns.Print(line)
+			end
+		end
+	elseif command == "kill" then
+		if rest and strlower(strtrim(rest)) == "reset" then
+			ns.dots.Reset()
+			ns.Print(L["learned tick sizes cleared"])
+		else
+			for _, line in ipairs(ns.modules.killmarker.Summary()) do
 				ns.Print(line)
 			end
 		end

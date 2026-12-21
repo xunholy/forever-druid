@@ -290,6 +290,8 @@ ns.defaults = {
 		-- too with threatSolo).
 		aggroradius = { enabled = true, scale = 1, showText = true, showDistance = false, includeNeutral = false,
 			sound = false, margin = 10, threat = true, threatSolo = false },
+		-- What your DoTs still have to deal, on the target's health bar, and a skull when that kills it.
+		killmarker = { enabled = false, scale = 1, marker = true, icon = true },
 		reminders = {
 			enabled = true, scale = 1, size = 30, clickToCast = true,
 			markOfTheWild = true, thorns = false, thornsInBear = true, omenOfClarity = true, partyBuffs = false,

@@ -1340,6 +1340,80 @@ C_NamePlate = {
 		return W.plateFrames and W.plateFrames[unit]
 	end,
 }
+-- Mobs behind other unit tokens: S.units.target = { guid, name, dead, friendly, secretGUID }. Their
+-- health is always secret, as on Forever.
+S.units = {}
+do
+	local guidOf, nameOf, isDead, isDeadOrGhost, canAttack, exists = UnitGUID, UnitName, UnitIsDead, UnitIsDeadOrGhost,
+		UnitCanAttack, UnitExists
+	function UnitGUID(unit)
+		local m = S.units[unit]
+		if m then
+			if m.secretGUID then
+				return W.Secret()
+			end
+			return m.guid
+		end
+		return guidOf(unit)
+	end
+	function UnitName(unit)
+		local m = S.units[unit]
+		if m then
+			return m.name
+		end
+		return nameOf(unit)
+	end
+	function UnitIsDead(unit)
+		local m = S.units[unit]
+		if m then
+			return m.dead or false
+		end
+		return isDead(unit)
+	end
+	function UnitIsDeadOrGhost(unit)
+		local m = S.units[unit]
+		if m then
+			return m.dead or false
+		end
+		return isDeadOrGhost(unit)
+	end
+	function UnitCanAttack(a, unit)
+		local m = S.units[unit]
+		if m then
+			return not m.friendly
+		end
+		return canAttack(a, unit)
+	end
+	function UnitExists(unit)
+		if S.units[unit] then
+			return true
+		end
+		return exists(unit)
+	end
+end
+function UnitHealth(unit)
+	return unit == "player" and 1000 or W.Secret()
+end
+function UnitHealthMax(unit)
+	return unit == "player" and 1000 or W.Secret()
+end
+-- The target frame, as far as the kill marker reaches into it.
+W.targetHealthBar = CreateFrame("StatusBar", nil, UIParent)
+TargetFrame = CreateFrame("Frame", nil, UIParent)
+TargetFrame.TargetFrameContent = { TargetFrameContentMain = { HealthBarsContainer = { HealthBar = W.targetHealthBar } } }
+TargetFrame.TargetFrameContainer = { Portrait = CreateFrame("Frame", nil, UIParent) }
+-- The game's damage meter: W.meterRows = { { spellID, totalAmount }, ... } once a fight's totals are readable.
+C_DamageMeter = {
+	GetCombatSessionSourceFromType = function()
+		return W.meterRows and { combatSpells = W.meterRows } or nil
+	end,
+}
+function GetModifiedClick()
+	return "SHIFT"
+end
+function IsModifiedClick()
+	return false
+end
 -- Adds a nameplate unit and fires NAME_PLATE_UNIT_ADDED, like a mob coming into view.
 function W.AddPlate(token, unit)
 	S.plates = S.plates or {}
@@ -1525,6 +1599,9 @@ C_RestrictedActions = {
 }
 
 Enum.StatusBarInterpolation = { Immediate = 0, ExponentialEaseOut = 1 }
+Enum.DamageMeterSessionType = { Overall = 0, Current = 1 }
+Enum.DamageMeterType = { DamageDone = 0 }
+S.descriptions = {} -- spell tooltips by spell ID
 Enum.AddOnProfilerMetric = { SessionAverageTime = 0, RecentAverageTime = 1, EncounterAverageTime = 2, LastTime = 3,
 	PeakTime = 4, CountTimeOver1Ms = 5, CountTimeOver5Ms = 6 }
 -- Profiler numbers in ms; the test sets W.state.cpu.
@@ -1549,6 +1626,9 @@ C_Spell = {
 	end,
 	GetSpellName = function(id)
 		return SPELL_NAMES[id]
+	end,
+	GetSpellDescription = function(id)
+		return S.descriptions[id]
 	end,
 	GetSpellTexture = function(id)
 		return SPELL_NAMES[id] and (100000 + id) or nil

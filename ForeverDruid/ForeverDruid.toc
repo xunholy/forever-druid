@@ -21,6 +21,7 @@ Spec.lua
 Widgets.lua
 Auras.lua
 AggroData.lua
+DotData.lua
 Modules\ManaBar.lua
 Modules\PowerBar.lua
 Modules\FiveSecondRule.lua
@@ -32,6 +33,7 @@ Modules\Alerts.lua
 Modules\Party.lua
 Modules\Powershift.lua
 Modules\AggroRadius.lua
+Modules\KillMarker.lua
 #@do-not-package@
 Probe.lua
 #@end-do-not-package@

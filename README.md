@@ -61,6 +61,8 @@ nothing.
 - **Mana while shifted.** A mana bar that stays visible in Cat and Bear Form.
 - **Aggro radius.** A marker on enemy nameplates that turns red when you're inside a mob's
   radius, and learns each mob's real radius from the ones that pull you.
+- **Kill marker (optional).** How much damage your bleeds and DoTs still have to deal, marked on
+  the target's health bar, with a skull when that's enough to kill it.
 - **Reminders.** Click-to-cast icons for Mark of the Wild and Thorns, plus low reagents, trainer
   visits and unspent talent points. Optionally for party members missing a buff.
 - **Tooltips.** Item stats turned into what they do for you in each form, compared with what

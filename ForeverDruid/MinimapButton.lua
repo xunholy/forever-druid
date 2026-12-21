@@ -61,7 +61,7 @@ end
 -- opening code so the tests can walk it.
 local PART_GROUPS = {
 	{ "Cat & Bear", { "powerbar", "manabar", "powershift" } },
-	{ "Combat", { "targetauras", "cooldowns", "buffs", "alerts", "fsr" } },
+	{ "Combat", { "targetauras", "cooldowns", "buffs", "alerts", "fsr", "killmarker" } },
 	{ "Group", { "party" } },
 	{ "Extras", { "reminders" } },
 }

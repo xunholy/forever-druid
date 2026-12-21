@@ -72,7 +72,7 @@ local env = setmetatable({ out = out, check = check, section = section, noErrors
 		_G[key] = value
 	end,
 })
-for _, name in ipairs({ "core", "hud", "setup", "macros", "aggro" }) do
+for _, name in ipairs({ "core", "hud", "setup", "macros", "aggro", "dots" }) do
 	local chunk = assert(loadfile("tests/suites/" .. name .. ".lua", "t", env))
 	chunk()
 end

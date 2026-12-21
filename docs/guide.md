@@ -13,6 +13,7 @@ explanation. The [commands page](commands.md) lists the slash commands.
 - [Your target](#your-target)
 - [Cooldowns](#cooldowns)
 - [Buffs, procs and alerts](#buffs-procs-and-alerts)
+- [Kill marker](#kill-marker)
 - [Aggro radius](#aggro-radius)
 - [Group play](#group-play)
 - [Reminders and levelling](#reminders-and-levelling)
@@ -176,6 +177,40 @@ gain mid-fight.
 **Alerts** show Clearcasting and Nature's Grace as a large icon that flashes as they trigger. There's
 no sound for procs: during a fight the game draws the buff but doesn't tell addons it arrived.
 Losing aggro and a missed Growl can play one.
+
+## Kill marker
+
+Off by default; turn it on under **Kill marker** in the settings, or with `/fd toggle killmarker`.
+
+It marks, on your target's health bar, how much damage your bleeds and DoTs still have to deal. If
+the mob's health ends inside the mark, they will finish it without another cast, and a skull shows
+on its portrait. It counts Rake, Rip, Pounce, Lacerate, Moonfire, Insect Swarm and Entangling
+Roots, on each mob separately, so the mark is right when you come back to a mob you left bleeding.
+
+Forever hides your target's health and debuffs from addons during a fight, so the kill marker
+never reads either. It follows your own casts and the hits the game reports on the mob, and hands
+its number to the game's own bars, which do the comparing.
+
+Things to know:
+
+- **It learns as you fight.** A spell's tooltip leaves out your attack power and spell power, so
+  at first the mark runs short. After a fight or two it uses the real size of your ticks, taken
+  from the hits themselves when the game shows them and from the game's damage meter when it
+  doesn't. Sizes are kept per character, per spell rank, and for Rip per combo point count.
+- **It calls a kill late sooner than early.** Crits aren't counted. A cast followed at once by a
+  dodge, parry, miss or resist isn't counted, and a DoT that never ticks is dropped.
+- **It only sees mobs on screen.** The game reports hits on your target, your focus and mobs with
+  a nameplate. Turn on enemy nameplates to keep several mobs tracked; in instances, where the game
+  hides which mob is which, they are what tells mobs apart.
+- **English clients only.** The damage is read from the spell's tooltip wording.
+- **Let it bleed** (in Your target) is separate and simpler: it shows below a health percentage
+  whatever your DoTs have left.
+
+`/fd kill` lists what it counts on your target and the tick sizes it has learned. `/fd kill reset`
+forgets them, which is worth doing after a big change of gear if the mark looks wrong.
+
+The method comes from the DoesItDie addon by Joe Greive, cut down to a druid's spells. If you run
+DoesItDie as well, turn one of them off: they would draw over each other.
 
 ## Aggro radius
 
