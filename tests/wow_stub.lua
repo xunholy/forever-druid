@@ -195,13 +195,26 @@ function Frame:Show()
 	GuardProtected(self, "Show")
 	self._shown = true
 end
+-- OnHide runs with the frame already hidden, as in the client. (OnShow isn't modelled.)
+local function NowHidden(self)
+	local wasShown = self._shown
+	self._shown = false
+	local onHide = wasShown and rawget(self, "_scripts") and self._scripts.OnHide
+	if onHide then
+		onHide(self)
+	end
+end
 function Frame:Hide()
 	GuardProtected(self, "Hide")
-	self._shown = false
+	NowHidden(self)
 end
 function Frame:SetShown(v)
 	GuardProtected(self, "SetShown")
-	self._shown = v and true or false
+	if v then
+		self._shown = true
+	else
+		NowHidden(self)
+	end
 end
 function Frame:IsShown()
 	return self._shown
@@ -488,7 +501,181 @@ function MenuUtil.CreateContextMenu(owner, generator)
 	return root
 end
 
+---------------------------------------------------------------------------
+-- Aura containers: Blizzard_AuraContainer (1.60.1.71542). The addon says which auras and how a
+-- button looks; the game fills the buttons. Stricter than ordinary frames here, because mistakes
+-- would only show in the client: a method the source doesn't have raises, and so does touching a
+-- button, or anything on it, while auras are secret (DenyTaintedAccessWhenAurasAreSecret).
+---------------------------------------------------------------------------
+
+AuraContainerSortMethod = { Default = 0, ExpirationOnly = 5, AuraInstanceIDOnly = 8 }
+AuraContainerSortDirection = { Normal = 0, Reverse = 1 }
+
+local BUTTON_METHODS = { SetIcon = "Texture", SetDurationCooldown = "Cooldown", SetApplicationCount = "FontString",
+	AddAuraShownAnimation = false }
+local PLAIN_METHODS = { SetFrameLevel = true, SetAllPoints = true, SetMouseMotionEnabled = true, SetDrawEdge = true,
+	SetReverse = true, SetCountdownFont = true, SetColorTexture = true, SetHideCountdownNumbers = true, SetJustifyH = true,
+	SetTextColor = true, SetBlendMode = true, SetDesaturated = true }
+local buildingButton = false
+
+local GuardMT = {}
+GuardMT.__index = function(self, key)
+	if type(key) ~= "string" or not key:match("^%u") then
+		return nil
+	end
+	if not buildingButton and W.AurasHidden() then
+		error("aura button accessed while auras are secret: " .. key, 2)
+	end
+	if key == "CreateTexture" or key == "CreateFontString" then
+		return function(...)
+			return setmetatable(Frame[key](...), GuardMT)
+		end
+	end
+	if BUTTON_METHODS[key] ~= nil and rawget(self, "_kind") == "AuraButton" then
+		return function(_, region)
+			assert(type(region) == "table", key .. " needs a region")
+			assert(not BUTTON_METHODS[key] or rawget(region, "_kind") == BUTTON_METHODS[key], key .. ": wrong kind of region")
+			self["_" .. key] = region
+		end
+	end
+	if Frame[key] then
+		return Frame[key]
+	end
+	if key == "GetFrameLevel" then
+		return function()
+			return 1
+		end
+	end
+	assert(PLAIN_METHODS[key], "no such method on an aura button: " .. key)
+	return function() end
+end
+
+local function BuildButton(container, options)
+	local button = setmetatable(NewObject("AuraButton", container), GuardMT)
+	buildingButton = true
+	local ok, err = pcall(options.initializeFrame or function() end, button)
+	buildingButton = false
+	if not ok then
+		W.errors[#W.errors + 1] = "initializeFrame: " .. tostring(err)
+	end
+	return button
+end
+
+local OPTION_KEYS = { maxFrameCount = "number", templateNames = "table", initializeFrame = "function", candidateFilters = "table",
+	sortMethod = "number", sortDirection = "number", layout = "table" }
+local FILTER_KEYS = { includeSpellIDs = "table", excludeSpellIDs = "table", maxDuration = "number", isFromPlayerOrPlayerPet = "boolean" }
+local LAYOUT_KEYS = { elementSpacing = "number", lineSpacing = "number", elementWidth = "number", elementHeight = "number" }
+local function CheckKeys(what, t, allowed)
+	for key, value in pairs(t or {}) do
+		assert(allowed[key] == type(value), what .. ": bad option " .. tostring(key))
+	end
+	return t or {}
+end
+local function CheckFilters(filters)
+	CheckKeys("candidateFilters", filters, FILTER_KEYS)
+	for _, field in ipairs({ "includeSpellIDs", "excludeSpellIDs" }) do
+		for id, value in pairs(filters and filters[field] or {}) do
+			assert(type(id) == "number" and value == true, field .. " is a map of spellID = true")
+		end
+	end
+	return filters
+end
+
+local ContainerMethods = {}
+local ContainerMT = {}
+ContainerMT.__index = function(_, key)
+	if ContainerMethods[key] then
+		return ContainerMethods[key]
+	end
+	if type(key) ~= "string" or not key:match("^%u") then
+		return nil
+	end
+	return Frame[key] or (PLAIN_METHODS[key] and function() end) or error("no such method on an aura container: " .. key, 2)
+end
+function ContainerMethods:SetUnit(unit)
+	assert(type(unit) == "string", "unit")
+	self._unit = unit
+	self._updates = (self._updates or 0) + 1
+end
+function ContainerMethods:GetUnit()
+	return self._unit
+end
+function ContainerMethods:SetEnabled(enabled)
+	self._enabled = enabled
+end
+function ContainerMethods:UpdateAllAuras()
+	self._updates = (self._updates or 0) + 1
+end
+local function AddDisplay(self, key, filter, options, count)
+	assert(type(key) == "string" and key ~= "" and not self._displays[key], "bad or repeated key")
+	assert(filter:find("HELPFUL", 1, true) or filter:find("HARMFUL", 1, true), "filter string")
+	CheckKeys("options", options, OPTION_KEYS)
+	CheckKeys("layout", options.layout, LAYOUT_KEYS)
+	local display = { filter = filter, filters = CheckFilters(options.candidateFilters), max = options.maxFrameCount or math.huge,
+		layout = options.layout, buttons = {} }
+	for i = 1, count do
+		display.buttons[i] = BuildButton(self, options)
+	end
+	self._displays[key] = display
+	return display
+end
+function ContainerMethods:AddAuraGroup(key, filter, options)
+	AddDisplay(self, key, filter, options, 10)
+end
+function ContainerMethods:AddAuraSlot(key, filter, options)
+	return AddDisplay(self, key, filter, options, 1).buttons[1]
+end
+function ContainerMethods:SetAuraGroupCandidateFilters(key, filters)
+	assert(self._displays[key], "no such group").filters = CheckFilters(filters)
+end
+ContainerMethods.SetAuraSlotCandidateFilters = ContainerMethods.SetAuraGroupCandidateFilters
+function ContainerMethods:SetAuraGroupMaxFrameCount(key, max)
+	assert(type(max) == "number")
+	assert(self._displays[key], "no such group").max = max
+end
+function ContainerMethods:SetAuraGroupLayout(key, layout)
+	assert(self._displays[key], "no such group").layout = CheckKeys("layout", layout, LAYOUT_KEYS)
+end
+
+-- What the player sees in a container (or one of its groups): the spell IDs, in order. Empty while
+-- it's hidden, and never available to the addon.
+function W.SeenIn(container, key)
+	local seen = {}
+	if not container:IsVisible() or container._enabled == false then
+		return seen
+	end
+	local keys = {}
+	for k in pairs(container._displays) do
+		keys[#keys + 1] = k
+	end
+	table.sort(keys)
+	for _, k in ipairs(keys) do
+		local d = container._displays[k]
+		if not key or key == k then
+			local count = 0
+			for _, a in ipairs(W.AurasOn(container._unit, d.filter)) do
+				local f = d.filters or {}
+				if count < d.max and not (f.includeSpellIDs and not f.includeSpellIDs[a.spellId])
+					and not (f.excludeSpellIDs and f.excludeSpellIDs[a.spellId]) then
+					count = count + 1
+					seen[#seen + 1] = a.spellId
+				end
+			end
+		end
+	end
+	return seen
+end
+
 function CreateFrame(kind, name, parent, template)
+	if kind == "AuraContainer" then
+		assert(template == "CustomAuraContainerTemplate", "aura containers need CustomAuraContainerTemplate")
+		local container = setmetatable(NewObject(kind, parent, template), ContainerMT)
+		container._displays, container._unit = {}, "none"
+		return container
+	end
+	if parent and getmetatable(parent) == GuardMT then
+		return setmetatable(NewObject(kind, parent, template), GuardMT)
+	end
 	if W.state and W.state.inCombat and SECURE_TEMPLATES[template or ""] then
 		W.blocked[#W.blocked + 1] = "CreateFrame secure"
 		error("ADDON_ACTION_BLOCKED: creating a secure frame in combat")
@@ -850,10 +1037,15 @@ W.popups = {}
 function StaticPopup_Show(which, text, _, data)
 	W.popups[#W.popups + 1] = { which = which, text = text, data = data }
 end
-function W.AcceptPopup()
+-- typed: what goes in the edit box, for popups that have one
+function W.AcceptPopup(typed)
 	local popup = table.remove(W.popups)
 	if popup then
-		StaticPopupDialogs[popup.which].OnAccept(nil, popup.data)
+		StaticPopupDialogs[popup.which].OnAccept({ GetEditBox = function()
+			return { GetText = function()
+				return typed
+			end }
+		end }, popup.data)
 		return true
 	end
 	return false
@@ -912,6 +1104,18 @@ W.state = {
 	trees = { { "Balance", 0 }, { "Feral Combat", 21 }, { "Restoration", 5 } },
 }
 local S = W.state
+
+-- Auras are closed to addons in combat (and wherever a test sets secretAuras). What each API does
+-- then is in the client's SecretPredicatesDocumentation.lua and the probe agrees: the list and
+-- instance lookups raise, the by-spell lookups return nothing, UNIT_AURA's details are secret.
+function W.AurasHidden()
+	return S.inCombat or S.secretAuras
+end
+local function RequiresAuraAccess()
+	if W.AurasHidden() then
+		error("Auras cannot be accessed while they are secret", 3)
+	end
+end
 
 local SPELL_NAMES = {}
 local function RebuildNames()
@@ -989,6 +1193,9 @@ function UnitName(unit)
 	return "Testdruid"
 end
 function GetRealmName()
+	if S.realm ~= nil then
+		return S.realm -- "" once Forever blanks realm names
+	end
 	return "Testrealm"
 end
 function UnitLevel(unit)
@@ -1066,7 +1273,11 @@ function InCombatLockdown()
 end
 function UnitIsDeadOrGhost(unit)
 	local m = Member(unit)
-	return m and m.dead or false
+	return m and (m.dead or m.ghost) or false
+end
+function UnitIsGhost(unit)
+	local m = Member(unit)
+	return m and m.ghost or false
 end
 function UnitIsDead(unit)
 	local p = Plate(unit)
@@ -1205,10 +1416,15 @@ function UnitExists(unit)
 		return Plate(unit) ~= nil
 	elseif unit and unit:find("^party") then
 		return Member(unit) ~= nil
+	elseif unit == "mouseover" then
+		return S.mouseoverExists or false -- an enemy other than your target
 	end
 	return S.targetExists
 end
 function UnitCanAttack(_, unit)
+	if unit == "mouseover" then
+		return S.mouseoverExists or false
+	end
 	local p = Plate(unit)
 	if p then
 		return p.canAttack or false
@@ -1291,10 +1507,11 @@ C_Secrets = {
 		return S.inCombat
 	end,
 	ShouldAurasBeSecret = function()
-		return S.secretAuras
+		return W.AurasHidden()
 	end,
-	ShouldSpellAuraBeSecret = function(id)
-		return id ~= 16870 -- pretend only Clearcasting is whitelisted
+	-- The probe's answer on 1.60.1.71542 for every druid aura, Clearcasting included.
+	ShouldSpellAuraBeSecret = function()
+		return W.AurasHidden()
 	end,
 }
 
@@ -1442,6 +1659,41 @@ local function AuraFor(name)
 		expirationTime = a.expirationTime or 0, applications = a.applications or 0, auraInstanceID = a.auraInstanceID or 1 }
 end
 
+-- Everything on a unit that passes a filter string, as the game itself sees it (never secret here:
+-- only the game's own code may call this in combat). Auras are yours unless they say mine = false.
+--   target: W.state.targetAuras (harmful on an enemy, helpful on a friend), targetOtherDebuffs
+--   player: W.state.auras; party members: party.partyN.hots
+function W.AurasOn(unit, filter)
+	local list, helpful = {}, true
+	if unit == "player" then
+		for name in pairs(S.auras) do
+			list[#list + 1] = AuraFor(name)
+		end
+		table.sort(list, function(a, b)
+			return a.spellId < b.spellId
+		end)
+	elseif unit == "target" and S.targetExists then
+		helpful = not S.targetHostile
+		for _, a in ipairs(S.targetAuras) do
+			list[#list + 1] = a
+		end
+		for _, a in ipairs(S.targetOtherDebuffs or {}) do
+			list[#list + 1] = { spellId = a.spellId, name = a.name, mine = false }
+		end
+	elseif Member(unit) then
+		list = Member(unit).hots or {}
+	end
+	local out = {}
+	local wantHelpful = filter:find("HELPFUL", 1, true) ~= nil
+	local mineOnly = filter:find("PLAYER", 1, true) ~= nil
+	for _, a in ipairs(list) do
+		if wantHelpful == helpful and (a.mine ~= false or not mineOnly) then
+			out[#out + 1] = a
+		end
+	end
+	return out
+end
+
 C_UnitAuras = {
 	-- Nameplate units only (the aggro radius reads Soothe debuffs on mobs); W.Secret() marks a secret aura.
 	GetUnitAuraBySpellID = function(unit, spellID)
@@ -1453,8 +1705,8 @@ C_UnitAuras = {
 		return a
 	end,
 	GetAuraDataBySpellName = function(unit, name)
-		if S.secretAuras then
-			error("Auras cannot be accessed when secret")
+		if W.AurasHidden() then
+			return nil
 		end
 		local m = Member(unit)
 		if m then
@@ -1464,8 +1716,8 @@ C_UnitAuras = {
 		return AuraFor(name)
 	end,
 	GetPlayerAuraBySpellID = function(spellID)
-		if S.secretAuras and spellID ~= 16870 then
-			error("Auras cannot be accessed when secret")
+		if W.AurasHidden() then
+			return nil
 		end
 		for name, a in pairs(S.auras) do
 			if a.spellId == spellID then
@@ -1475,53 +1727,19 @@ C_UnitAuras = {
 		return nil
 	end,
 	GetUnitAuras = function(unit, filter, max)
-		local m = Member(unit)
-		if m or (unit == "player" and filter:find("HELPFUL", 1, true) and filter:find("PLAYER", 1, true)) then
-			local out = {}
-			for _, a in ipairs((m and m.hots) or S.selfHots or {}) do
-				if S.secretAuras then
-					out[#out + 1] = { icon = W.Secret(), expirationTime = W.Secret(), duration = W.Secret(), name = W.Secret() }
-				else
-					out[#out + 1] = { icon = a.icon, expirationTime = a.expirationTime, duration = a.duration, name = a.name }
-				end
-			end
-			return out
-		end
-		if unit ~= "target" or not S.targetExists then
-			return {}
-		end
-		-- "HARMFUL" without PLAYER: every debuff, including other players' (missing-debuff check).
-		if filter == "HARMFUL" then
-			local out = {}
-			for _, a in ipairs(S.targetAuras) do
-				out[#out + 1] = { name = S.secretAuras and W.Secret() or a.name }
-			end
-			for _, name in ipairs(S.targetOtherDebuffs or {}) do
-				out[#out + 1] = { name = S.secretAuras and W.Secret() or name }
-			end
-			return out
-		end
-		local wantHostile = filter:find("HARMFUL", 1, true) ~= nil
-		if wantHostile ~= S.targetHostile then
-			return {}
-		end
+		RequiresAuraAccess()
 		local out = {}
-		for i, a in ipairs(S.targetAuras) do
+		for _, a in ipairs(W.AurasOn(unit, filter)) do
 			if max and #out >= max then
 				break
 			end
-			if S.secretAuras then
-				out[i] = { icon = W.Secret(), expirationTime = W.Secret(), duration = W.Secret(),
-					applications = W.Secret(), auraInstanceID = W.Secret(), name = W.Secret() }
-			else
-				out[i] = { icon = a.icon, expirationTime = a.expirationTime, duration = a.duration,
-					applications = a.applications, auraInstanceID = a.auraInstanceID, name = a.name }
-			end
+			out[#out + 1] = a
 		end
 		return out
 	end,
 	-- Player procs aren't modelled by instance: the client has nothing to say about an unknown ID.
 	GetAuraDataByAuraInstanceID = function(_, id)
+		RequiresAuraAccess()
 		if W.IsSecret(id) then
 			error("secret argument")
 		end
@@ -1597,6 +1815,12 @@ end
 MANA_PER_INTELLECT = 15
 
 C_AddOns = {
+	IsAddOnLoaded = function()
+		return true
+	end,
+	LoadAddOn = function()
+		return true
+	end,
 	-- Reads the real TOC, like the client.
 	GetAddOnMetadata = function(_, field)
 		local toc = io.open("ForeverDruid/ForeverDruid.toc")
@@ -1639,6 +1863,26 @@ C_Traits = {
 			out[i] = { traitNodeGroupID = 100 + i, currencyInfos = { { spent = tree[2] } } }
 		end
 		return out
+	end,
+	-- W.state.talents = { { spell = id, rank = n }, ... }: one node each, entry and definition
+	-- numbered from it. Talent passives aren't in Forever's spellbook; this is where they are.
+	GetTreeNodes = function()
+		local out = {}
+		for i in ipairs(S.talents or {}) do
+			out[i] = 1000 + i
+		end
+		return out
+	end,
+	GetNodeInfo = function(_, nodeID)
+		local t = S.talents[nodeID - 1000]
+		return { ID = nodeID, activeRank = t.rank, currentRank = t.rank, entryIDs = { nodeID + 1000 },
+			activeEntry = t.rank > 0 and { entryID = nodeID + 1000, rank = t.rank } or nil }
+	end,
+	GetEntryInfo = function(_, entryID)
+		return { definitionID = entryID + 1000 }
+	end,
+	GetDefinitionInfo = function(definitionID)
+		return { spellID = S.talents[definitionID - 3000].spell }
 	end,
 	GetTreeCurrencyInfo = function()
 		return { { quantity = S.unspentTalents or 0, spent = 0 } }
@@ -1684,6 +1928,12 @@ end
 
 function W.Fire(event, ...)
 	local unit = ...
+	if event == "UNIT_AURA" and W.AurasHidden() then
+		return W.Deliver(event, unit, unit, W.Secret())
+	end
+	return W.Deliver(event, unit, ...)
+end
+function W.Deliver(event, unit, ...)
 	for _, f in ipairs(W.frames) do
 		if f._events[event] then
 			Deliver(f, event, ...)

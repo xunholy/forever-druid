@@ -52,6 +52,11 @@ concatenates, formats, indexes or boolean-tests a secret raises an error. In pra
 - **Thresholds go through curves.** `UnitPowerPercent` and `UnitHealthPercent` take a
   `C_CurveUtil` curve (build one with `ns.Curve(x1, y1, x2, y2, ...)`); the client evaluates it and the (still hidden) result can drive an alpha.
   Nest frames to AND two conditions.
+- **Auras go through `Auras.lua`.** Never list or look up auras for anything shown in combat:
+  `GetUnitAuras` raises there and the by-spell lookups return nil, which looks like "not there"
+  (check `ns.AurasHidden()`). `ns.CreateAuraRow` and `ns.CreateAuraSlot` wrap the client's
+  aura container. Its buttons can only be touched as they're made or while auras aren't hidden. The
+  test client enforces both; `W.SeenIn(frame)` tells a test what the player would see.
 - **When in doubt, stay quiet.** A feature that needs a readable answer checks for it and shows
   nothing if it's hidden, and counts that in its `stats` table for the probe.
 

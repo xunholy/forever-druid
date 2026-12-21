@@ -19,6 +19,10 @@ ns.leveling = M
 local SEED_FOR_REBIRTH = { [20484] = 17034, [20739] = 17035, [20742] = 17036, [20747] = 17037, [20748] = 17038 }
 local REAGENT_FOR_GIFT = { [21849] = 17021, [21850] = 17026 }
 
+function M.SeedFor(rebirthID)
+	return SEED_FOR_REBIRTH[rebirthID]
+end
+
 -- The reagent item each known spell needs, falling back to the highest one listed for it.
 function M.WantedReagents()
 	local cfg = ns.db.restock

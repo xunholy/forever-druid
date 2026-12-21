@@ -61,9 +61,9 @@ Part names for `/fd toggle`: `manabar`, `powerbar`, `fsr` (five-second rule),
 | Command | Does |
 |---|---|
 | `/fd profile` | Show your profile and the others |
-| `/fd profile use <name>` | Use (or create) a profile on this character; `/reload` to apply |
-| `/fd profile copy <name>` | Copy another profile's settings into yours; `/reload` to apply |
-| `/fd profile reset` | Reset your profile to the defaults; `/reload` to apply |
+| `/fd profile use <name>` | Use (or create) a profile on this character |
+| `/fd profile copy <name>` | Copy another profile's settings into yours |
+| `/fd profile reset` | Reset your profile to the defaults |
 | `/fd profile delete <name>` | Delete another profile (not the one you're using) |
 | `/fd profile export` | A text string of your profile, to share |
 | `/fd profile import` | Paste a profile string; it's added as a new profile |

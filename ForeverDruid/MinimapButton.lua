@@ -80,7 +80,12 @@ end
 function ns.BuildQuickMenu(root)
 	root:CreateTitle(ns.DISPLAY_NAME .. " " .. ns.VERSION)
 
-	-- The three things people reach for most.
+	-- What people reach for most comes first.
+	root:CreateCheckbox(L["Unlock to move"], function()
+		return ns.db.unlocked
+	end, function()
+		ns.SetUnlocked(not ns.db.unlocked)
+	end)
 	local style = root:CreateButton(L["Play style"] .. ": " .. PlaystyleLabel())
 	for _, entry in ipairs(ns.PLAYSTYLES or {}) do
 		style:CreateRadio(L[entry.label], function()
@@ -93,11 +98,6 @@ function ns.BuildQuickMenu(root)
 	style:CreateButton(L["Choose with descriptions and macros..."], function()
 		ns.ShowPlaystyle()
 	end)
-	root:CreateCheckbox(L["Unlock to move"], function()
-		return ns.db.unlocked
-	end, function()
-		ns.SetUnlocked(not ns.db.unlocked)
-	end)
 	local role = root:CreateButton(L["Caster-form role"] .. ": " .. L[ns.db.role])
 	for _, value in ipairs(ns.CASTER_ROLES) do
 		role:CreateRadio(L[value], function()
@@ -107,8 +107,6 @@ function ns.BuildQuickMenu(root)
 			ns.UpdateRole()
 		end)
 	end
-
-	root:CreateDivider()
 
 	local parts = root:CreateButton(L["HUD parts"])
 	for _, group in ipairs(PART_GROUPS) do
@@ -123,6 +121,8 @@ function ns.BuildQuickMenu(root)
 			end
 		end
 	end
+
+	root:CreateDivider()
 
 	local look = root:CreateButton(L["Look"])
 	local size = look:CreateButton(L["HUD size"])
@@ -152,6 +152,12 @@ function ns.BuildQuickMenu(root)
 			ns.UpdateVisibility()
 		end)
 	end
+	fade:CreateCheckbox(L["Fully visible with an enemy targeted"], function()
+		return ns.db.wakeOnTarget
+	end, function()
+		ns.db.wakeOnTarget = not ns.db.wakeOnTarget
+		ns.UpdateVisibility()
+	end)
 	fade:CreateCheckbox(L["Hide while mounted"], function()
 		return ns.db.hideWhenMounted
 	end, function()
@@ -165,23 +171,9 @@ function ns.BuildQuickMenu(root)
 	end, function()
 		ns.SetStackEnabled(not ns.db.layout.stack)
 	end)
-	local arrange = look:CreateButton(L["While unlocked"])
-	arrange:CreateCheckbox(L["Sample icons"], function()
-		return ns.db.preview
-	end, function()
-		ns.db.preview = not ns.db.preview
-		ns.Fire("FD_LOCK_CHANGED", ns.db.unlocked)
-	end)
-	arrange:CreateCheckbox(L["Alignment grid"], function()
-		return ns.db.grid
-	end, function()
-		ns.db.grid = not ns.db.grid
-		ns.UpdateGrid()
-	end)
-
-	local forms = root:CreateButton(L["Forms"])
-	forms:CreateCheckbox(L["Mana bar in every form"], ModuleOption("manabar", "alwaysShow"))
-	local text = forms:CreateButton(L["Mana bar text"])
+	local forms = look:CreateButton(L["Mana bar"])
+	forms:CreateCheckbox(L["Show in every form"], ModuleOption("manabar", "alwaysShow"))
+	local text = forms:CreateButton(L["Text"])
 	for _, mode in ipairs(ns.modules.manabar.TEXT_MODES or {}) do
 		text:CreateRadio(L[mode], function()
 			return ns.db.modules.manabar.text == mode
@@ -254,30 +246,23 @@ function ns.BuildQuickMenu(root)
 	local profiles = root:CreateButton(L["Profile"] .. ": " .. tostring(ns.profileName))
 	for _, name in ipairs(ns.ProfileNames()) do
 		profiles:CreateRadio(name, function()
-			return (ns.global.chars[ns.charKey] or ns.profileName) == name
+			return ns.profileName == name
 		end, function()
-			ns.UseProfile(name)
-			if name ~= ns.profileName then
-				ns.Print(L["switched to profile"] .. " " .. name .. " - /reload " .. L["to apply"])
+			if name ~= ns.profileName and ns.UseProfile(name) then
+				ns.Print(L["switched to profile"] .. " " .. name)
 			end
 		end)
 	end
+	profiles:CreateDivider()
+	profiles:CreateButton(L["New profile..."], ns.NewProfile)
 	profiles:CreateButton(L["Share this profile..."], function()
 		ns.ShowShareWindow("export")
 	end)
 	profiles:CreateButton(L["Import a profile..."], function()
 		ns.ShowShareWindow("import")
 	end)
-	if ReloadUI then
-		profiles:CreateButton(L["Reload now"], function()
-			ReloadUI()
-		end)
-	end
 
 	root:CreateDivider()
-	root:CreateButton(L["Reset positions"], function()
-		ns.ConfirmResetPositions()
-	end)
 	root:CreateButton(L["All settings..."], function()
 		ns.OpenOptions()
 	end)
@@ -318,6 +303,15 @@ function ns.BuildPieceMenu(root, key)
 			ns.SetModuleEnabled(key, false)
 			ns.Print((L[ns.MODULE_TITLES[key] or key]) .. " " .. L["hidden - turn it back on in /fd config"])
 		end)
+		local size = root:CreateButton(L["Size"])
+		for _, value in ipairs(SIZES) do
+			size:CreateRadio(Percent(value), function()
+				return math.abs((ns.db.modules[key].scale or 1) - value) < 0.001
+			end, function()
+				ns.db.modules[key].scale = value
+				ns.ApplyScales()
+			end)
+		end
 	end
 	if ns.IsStackable(key) then
 		if ns.db.layout.stack and not ns.db.layout.detached[key] then
@@ -407,9 +401,7 @@ ns.ShowLauncherTooltip = ShowTooltip
 -- Shared by the minimap button and the addon menu entry.
 function ns.LauncherClick(owner, mouseButton)
 	if mouseButton == "RightButton" then
-		if ns.SetUnlocked(not ns.db.unlocked) then
-			ns.Print(ns.db.unlocked and L["unlocked: drag any green box to move the whole HUD, shift-drag one to give it its own spot, then /fd lock"] or L["locked"])
-		end
+		ns.SetUnlocked(not ns.db.unlocked) -- the move bar says the rest
 	elseif IsShiftKeyDown() then
 		ns.OpenOptions()
 	else

@@ -138,7 +138,7 @@ do
 	share.action:GetScript("OnClick")(share.action)
 	check(ns.global.profiles["Imported 3"] and #W.popups == 1, "import button stores it and offers to switch")
 	W.AcceptPopup()
-	check(ns.global.chars[ns.charKey] == "Imported 3" and W.reloaded, "accepting switches and reloads")
+	check(ns.profileName == "Imported 3" and not W.reloaded, "accepting switches at once")
 	noErrors(W, "no errors")
 end
 
@@ -452,4 +452,58 @@ do
 	check(Ids() == "markOfTheWild:Faraway", "back after the fight")
 	W.ShowOptionsPanel()
 	noErrors(W, "no errors")
+end
+
+---------------------------------------------------------------------------
+do
+	section("moving the HUD: move bar, page buttons, expiring buffs, Cooldown Manager offer")
+	local W, ns = fresh()
+	login(W)
+	W.Advance(5)
+	ns.StartMoving()
+	local bar = _G.ForeverDruidMoveBar
+	check(ns.db.unlocked and bar and bar:IsShown(), "unlocking brings up the move bar")
+	bar.grid:SetChecked(true)
+	bar.grid:GetScript("OnClick")(bar.grid)
+	check(ns.db.grid and _G.ForeverDruidGrid:IsShown(), "grid from the bar")
+	bar.done:GetScript("OnClick")(bar.done)
+	check(not ns.db.unlocked and not bar:IsShown(), "Done locks the HUD")
+	W.Slash("unlock")
+	check(bar:IsShown(), "/fd unlock shows it too")
+	W.Slash("lock")
+	check(not bar:IsShown(), "/fd lock closes it")
+	ns.StartMoving()
+	W.Fire("PLAYER_REGEN_DISABLED")
+	W.state.inCombat = true
+	W.Advance(0.5)
+	check(not ns.db.unlocked and not bar:IsShown() and ns.modules.buffs.row.frame:IsShown(), "a fight locks the HUD and puts the real icons back")
+	check(#W.blocked == 0, "with nothing blocked")
+	W.state.inCombat = false
+	W.Fire("PLAYER_REGEN_ENABLED")
+
+	-- One part back to its defaults.
+	local cfg = ns.db.modules.cooldowns
+	cfg.size, cfg.enabled, cfg.extra.all = 60, false, { "Nature's Grasp" }
+	ns.ResetModule("cooldowns")
+	cfg = ns.db.modules.cooldowns
+	check(cfg.size == ns.defaults.modules.cooldowns.size and cfg.enabled == false and #cfg.extra.all == 1,
+		"reset this page: defaults back, on/off and added cooldowns kept")
+
+	-- A buff about to run out.
+	local function Mark()
+		for _, item in ipairs(ns.modules.reminders.active) do
+			if item.spellKey == "markOfTheWild" then
+				return item.label
+			end
+		end
+	end
+	W.state.auras["Mark of the Wild"] = { spellId = 5232, duration = 1800, expirationTime = W.now + 600 }
+	W.Fire("UNIT_AURA", "player", {})
+	W.Advance(1)
+	check(Mark() == nil, "ten minutes left: no reminder")
+	W.state.auras["Mark of the Wild"].expirationTime = W.now + 95
+	W.Fire("UNIT_AURA", "player", {})
+	W.Advance(1)
+	check(Mark() == "Mark 2m", "under two minutes: reminder with the time left (" .. tostring(Mark()) .. ")")
+	noErrors(W, "no errors or blocked actions")
 end

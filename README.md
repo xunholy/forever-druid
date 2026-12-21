@@ -51,7 +51,7 @@ nothing.
 
 ### Healing and Balance
 
-- **HoT tracker.** Your HoTs on each party member.
+- **HoT tracker.** Your HoTs on each party member, live in combat.
 - **Hints.** Rebirth when someone dies, Innervate when a healer runs low.
 - **Procs and upkeep.** Clearcasting and Nature's Grace alerts, a five-second-rule bar, and
   Moonfire and Insect Swarm warnings.

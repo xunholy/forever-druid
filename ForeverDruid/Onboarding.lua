@@ -11,6 +11,14 @@ local L = ns.L
 ---------------------------------------------------------------------------
 
 ns.RELEASE_NOTES = {
+	{ version = "0.10.0", notes = {
+		"Your bleeds, HoTs, buffs and Clearcasting now show properly during a fight, including ones gained mid-fight. So do missing debuffs and \"Let it bleed\".", -- luacheck: no max line length
+		"Unlocking the HUD brings up a small bar with Done, Grid, Sample icons and Reset. Starting a fight locks it for you.",
+		"Every settings page has a Move it button and a Reset this page button.",
+		"Profiles switch straight away, with no reload. Make, pick and copy them from the settings or the minimap menu.",
+		"If you fade the HUD out of combat, it comes back when you target an enemy or Prowl.",
+		"Mark of the Wild and Thorns reminders show up two minutes before the buff runs out. The time is on the Reminders page.",
+	} },
 	{ version = "0.9.0", notes = {
 		"A second mana bar now sits under your player frame's energy or rage bar in Cat and Bear Form. Keep it, the HUD one, or both: the switches are on the Mana bar settings page.", -- luacheck: no max line length
 		"FD macros now go in your account's 120 general macro slots, so there's room for all of them. The ones you already had were moved and are still on your action bars.", -- luacheck: no max line length
@@ -104,7 +112,8 @@ end
 -- Windows
 ---------------------------------------------------------------------------
 
-local function Window(name, title, width, height)
+-- `keepOnEscape`: Esc leaves it up.
+local function Window(name, title, width, height, keepOnEscape)
 	local frame = CreateFrame("Frame", name, UIParent, "BasicFrameTemplateWithInset")
 	frame:SetSize(width, height)
 	frame:SetPoint("CENTER", 0, 120)
@@ -123,7 +132,7 @@ local function Window(name, title, width, height)
 		frame.TitleText = titleText
 	end
 	titleText:SetText(title)
-	if UISpecialFrames then
+	if UISpecialFrames and not keepOnEscape then
 		table.insert(UISpecialFrames, name) -- Esc closes it
 	end
 	local body = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
@@ -166,8 +175,7 @@ function ns.ShowTour()
 		}))
 		local showMe = Button(tour, L["Show me"], 120, function()
 			tour:Hide()
-			ns.SetUnlocked(true)
-			ns.Print(L["unlocked: drag any green box to move the whole HUD, shift-drag one to give it its own spot, then /fd lock"])
+			ns.StartMoving()
 		end)
 		showMe:SetPoint("BOTTOMRIGHT", -16, 14)
 		local gotIt = Button(tour, L["Got it"], 100, function()
@@ -290,7 +298,7 @@ end
 local chooser
 function ns.ShowPlaystyle(thenTour)
 	if not chooser then
-		chooser = Window("ForeverDruidPlaystyle", L["How do you play?"], 470, 410)
+		chooser = Window("ForeverDruidPlaystyle", L["How do you play?"], 470, 436)
 		chooser.body:SetText(L["Pick the closest; it only decides which parts of the HUD are on. You can change any of it later, or pick again from the minimap menu."]) -- luacheck: no max line length
 		local macros = CreateFrame("CheckButton", nil, chooser, "UICheckButtonTemplate")
 		macros:SetPoint("BOTTOMLEFT", 14, 12)
@@ -299,11 +307,21 @@ function ns.ShowPlaystyle(thenTour)
 		macroText:SetPoint("LEFT", macros, "RIGHT", 2, 0)
 		macroText:SetText(L["Also create the matching druid macros"])
 		chooser.macros = macros
+		-- Only offered while the game's Cooldown Manager is on: otherwise there's nothing to hand over to.
+		local handOff = CreateFrame("CheckButton", nil, chooser, "UICheckButtonTemplate")
+		handOff:SetPoint("BOTTOM", macros, "TOP", 0, -6)
+		local handOffText = handOff:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		handOffText:SetPoint("LEFT", handOff, "RIGHT", 2, 0)
+		handOffText:SetText(L["Leave cooldowns and buffs to the game's Cooldown Manager"])
+		chooser.handOff = handOff
 		chooser.buttons = {}
 		for i, style in ipairs(ns.PLAYSTYLES) do
 			local button = Button(chooser, L[style.label], 300, function()
 				chooser:Hide()
-				ns.ApplyPlaystyle(style.key, chooser.macros:GetChecked() and true or false)
+				if ns.ApplyPlaystyle(style.key, chooser.macros:GetChecked() and true or false) and chooser.handOff:IsShown() then
+					ns.db.useCooldownManager = chooser.handOff:GetChecked() and true or false
+					ns.ApplyHandOff()
+				end
 				if chooser.thenTour then
 					chooser.thenTour = nil
 					ns.ShowTour()
@@ -325,6 +343,8 @@ function ns.ShowPlaystyle(thenTour)
 		end)
 	end
 	chooser.thenTour = thenTour
+	chooser.handOff:SetShown(ns.CooldownManagerOn())
+	chooser.handOff:SetChecked(ns.db.useCooldownManager)
 	chooser:Show()
 	return chooser
 end
@@ -356,6 +376,51 @@ function ns.Confirm(text, onAccept)
 		}
 	end
 	StaticPopup_Show("FOREVERDRUID_CONFIRM", text, nil, onAccept)
+end
+
+-- Asks for a name, then runs onAccept(name). Blank does nothing.
+function ns.AskName(text, onAccept)
+	if not StaticPopupDialogs.FOREVERDRUID_NAME then
+		local function Accept(dialog, data)
+			local name = strtrim(dialog:GetEditBox():GetText() or "")
+			if name ~= "" then
+				data(name)
+			end
+		end
+		StaticPopupDialogs.FOREVERDRUID_NAME = {
+			text = "%s",
+			button1 = ACCEPT or "Accept",
+			button2 = CANCEL or "Cancel",
+			hasEditBox = true,
+			maxLetters = 32,
+			OnAccept = Accept,
+			EditBoxOnEnterPressed = function(editBox, data)
+				local dialog = editBox:GetParent()
+				Accept(dialog, data)
+				dialog:Hide()
+			end,
+			EditBoxOnEscapePressed = function(editBox)
+				editBox:GetParent():Hide()
+			end,
+			timeout = 0,
+			whileDead = true,
+			hideOnEscape = true,
+			preferredIndex = 3,
+		}
+	end
+	StaticPopup_Show("FOREVERDRUID_NAME", text, nil, onAccept)
+end
+
+-- A new profile starts as a copy of the one you're on, so nothing on screen changes until you
+-- change it.
+function ns.NewProfile()
+	ns.AskName(L["Name the new profile. It starts as a copy of the one you're using."], function(name)
+		if ns.global.profiles[name] then
+			ns.Print(L["there's already a profile called"] .. " " .. name)
+		elseif ns.UseProfile(name, ns.profileName) then
+			ns.Print(L["switched to profile"] .. " " .. name)
+		end
+	end)
 end
 
 ---------------------------------------------------------------------------

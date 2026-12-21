@@ -16,9 +16,19 @@ local M = ns.RegisterModule("reminders", {})
 local icons = {}
 M.active = {}
 
-local function HasBuff(key)
+-- Whether you have a buff for longer than `minutes`, and if it's there but running out, how many
+-- minutes are left (rounded up).
+local function HasBuff(key, minutes)
 	local aura, restricted = ns.FindPlayerAura({ ns.KnownSpell(key), ns.AuraID(key) }, ns.SpellName(key))
-	return aura ~= nil or restricted
+	if aura == nil then
+		return restricted
+	end
+	local expires = tonumber(ns.Readable(aura.expirationTime)) or 0
+	local left = expires - GetTime()
+	if expires > 0 and left < (minutes or 0) * 60 then
+		return false, math.max(1, math.ceil(left / 60))
+	end
+	return true
 end
 
 -- Party members: there, alive, online and close enough to see.
@@ -34,7 +44,7 @@ local function MemberHas(unit, key)
 		return true
 	end
 	local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, unit, name, "HELPFUL")
-	return not ok or ns.IsSecret(aura) or aura ~= nil
+	return not ok or ns.IsSecret(aura) or aura ~= nil or ns.AurasHidden()
 end
 
 -- Mark of the Wild for each party member without it, and Thorns for the tank. A click casts it
@@ -148,16 +158,27 @@ function M.Collect(cfg)
 		list[#list + 1] = { id = spellKey, spellKey = spellKey, label = label, cast = castKey and ns.SpellName(castKey) or nil }
 	end
 
-	if cfg.markOfTheWild and ns.IsCastable("markOfTheWild") and not HasBuff("markOfTheWild") and not HasBuff("giftOfTheWild") then
-		Add("markOfTheWild", L["Mark"], "markOfTheWild")
+	-- `also`: another buff that does the same job.
+	local function Buff(key, label, also)
+		local has, left = HasBuff(key, cfg.expiring)
+		if not has and also then
+			local hasOther, otherLeft = HasBuff(also, cfg.expiring)
+			has, left = hasOther, left or otherLeft
+		end
+		if not has then
+			Add(key, left and (label .. " " .. L["%dm"]:format(left)) or label, key)
+		end
+	end
+	if cfg.markOfTheWild and ns.IsCastable("markOfTheWild") then
+		Buff("markOfTheWild", L["Mark"], "giftOfTheWild")
 	end
 	local wantThorns = cfg.thorns or (cfg.thornsInBear and ns.form == "bear")
-	if wantThorns and ns.IsCastable("thorns") and not HasBuff("thorns") then
-		Add("thorns", L["Thorns"], "thorns")
+	if wantThorns and ns.IsCastable("thorns") then
+		Buff("thorns", L["Thorns"])
 	end
 	-- Only where Omen is a buff you cast. It can't be cast on Forever, so this must not nag there.
-	if cfg.omenOfClarity and ns.IsCastable("omenOfClarity") and not HasBuff("omenOfClarity") then
-		Add("omenOfClarity", L["Omen"], "omenOfClarity")
+	if cfg.omenOfClarity and ns.IsCastable("omenOfClarity") then
+		Buff("omenOfClarity", L["Omen"])
 	end
 	if cfg.partyBuffs then
 		PartyBuffs(list)

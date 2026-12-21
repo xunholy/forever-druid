@@ -157,6 +157,7 @@ local function ModuleStats()
 			out[key] = Copy(module.stats)
 		end
 	end
+	out.auraRows = Copy(ns.auraStats)
 	return out
 end
 

@@ -1,10 +1,11 @@
--- "My effects on target": your DoTs on an enemy (Rake, Rip, Moonfire, Insect Swarm, Faerie Fire,
--- Demoralizing Roar, Lacerate…) or your HoTs on a friend (Rejuvenation, Regrowth…), big and next
--- to the HUD.
+-- "My effects on target": your DoTs on an enemy or your HoTs on a friend, big and next to the HUD,
+-- with two helpers beside them:
+--   * the debuffs your role keeps up (Faerie Fire, Demoralizing Roar...), each in a fixed spot on
+--     the left: its timer while it's on, a dimmed red-framed icon while it isn't
+--   * "Let it bleed": a bleed or DoT of yours is ticking on something nearly dead
 --
--- The list comes from C_UnitAuras.GetUnitAuras with a PLAYER filter, the same call Blizzard's
--- nameplates use. Every field is passed straight to a widget (icon texture, expiration time,
--- stack text), so the timers keep running in combat even when the values are secret.
+-- All three work in combat because the game answers the questions (see Auras.lua). A debuff's real
+-- icon is drawn over the "missing" one, so the missing one is only seen when nothing covers it.
 
 local _, ns = ...
 if not ns.supported then
@@ -13,137 +14,121 @@ end
 local L = ns.L
 
 local M = ns.RegisterModule("targetauras", {})
+M.stats = { bleedChecks = 0, watchShown = 0 }
 
-local icons = {}
-M.stats = { queries = 0, failures = 0, shown = 0, secretEntries = 0 }
-
-local HOSTILE_FILTER = "HARMFUL|PLAYER"
-local FRIENDLY_FILTER = "HELPFUL|PLAYER"
-
--- Which filters to query for the current target. Unknown reaction → both.
-function M.Filters()
-	local exists = ns.SafeReadable(UnitExists, "target")
-	if not exists then
-		return {}
-	end
-	local canAttack = ns.SafeReadable(UnitCanAttack, "player", "target")
-	if canAttack == true then
-		return { HOSTILE_FILTER }
-	elseif canAttack == false then
-		return { FRIENDLY_FILTER }
-	end
-	return { HOSTILE_FILTER, FRIENDLY_FILTER }
-end
-
--- Returns a list of AuraData tables (contents may be secret), capped at `max`.
-function M.Collect(max)
-	local out = {}
-	for _, filter in ipairs(M.Filters()) do
-		M.stats.queries = M.stats.queries + 1
-		local ok, list = pcall(C_UnitAuras.GetUnitAuras, "target", filter, max)
-		if not ok or ns.IsSecret(list) or type(list) ~= "table" then
-			M.stats.failures = M.stats.failures + 1
-		else
-			for _, aura in ipairs(list) do
-				if #out >= max then
-					return out
-				end
-				if ns.IsSecret(aura) then
-					M.stats.secretEntries = M.stats.secretEntries + 1
-				else
-					out[#out + 1] = aura
-				end
-			end
-		end
-	end
-	return out
-end
+local ROOM = 6 -- icons the row reserves width for
+local HARM_BORDER, HELP_BORDER = { 0.6, 0.1, 0.1, 0.9 }, { 0.1, 0.6, 0.2, 0.9 }
+local MISSING_BORDER = { 0.9, 0.1, 0.1, 1 }
+local DOT_SPELLS = { "rake", "rip", "pounceBleed", "lacerate", "moonfire", "insectSwarm" }
 
 ---------------------------------------------------------------------------
--- Missing debuffs: what your role should keep on an enemy, shown dimmed when it isn't there.
--- Only when every effect on the target can be identified; one hidden name and we say nothing.
+-- Debuffs to keep up
 ---------------------------------------------------------------------------
 
--- Counted with the module's other stats so the probe saves them.
-M.stats.missingChecks, M.stats.missingUnknown, M.stats.missingWarnings = 0, 0, 0
+-- keys: spells that do the job. mine: only your own counts (someone else's Moonfire isn't yours).
+local WATCH = {
+	faerieFire = { keys = { "faerieFire", "faerieFireFeral" } },
+	demoralizingRoar = { keys = { "demoralizingRoar", "demoralizingShout" } }, -- a warrior's shout counts
+	moonfire = { keys = { "moonfire" }, mine = true },
+	insectSwarm = { keys = { "insectSwarm" }, mine = true },
+}
 
 local function FaerieKey()
 	if (ns.form == "cat" or ns.form == "bear") and ns.IsCastable("faerieFireFeral") then
 		return "faerieFireFeral"
 	end
-	return ns.IsCastable("faerieFire") and "faerieFire" or nil
+	return "faerieFire"
 end
 
--- Spell keys your current role wants on an enemy target.
+-- The WATCH entries your current role should keep on an enemy, in order.
 function M.WantedDebuffs(role)
 	local wanted = {}
-	local faerie = FaerieKey()
-	if role == "cat" or role == "feral" then
-		wanted[#wanted + 1] = faerie
-	elseif role == "bear" then
-		wanted[#wanted + 1] = ns.IsCastable("demoralizingRoar") and "demoralizingRoar" or nil
-		wanted[#wanted + 1] = faerie
-	elseif role == "balance" then
-		wanted[#wanted + 1] = faerie
-		wanted[#wanted + 1] = ns.IsCastable("moonfire") and "moonfire" or nil
-		wanted[#wanted + 1] = ns.IsCastable("insectSwarm") and "insectSwarm" or nil
+	local function Want(key, castKey)
+		if ns.IsCastable(castKey or key) then
+			wanted[#wanted + 1] = key
+		end
+	end
+	if role == "bear" then
+		Want("demoralizingRoar")
+	end
+	if role == "bear" or role == "cat" or role == "feral" or role == "balance" then
+		Want("faerieFire", FaerieKey())
+	end
+	if role == "balance" then
+		Want("moonfire")
+		Want("insectSwarm")
 	end
 	return wanted
 end
 
--- Keys from WantedDebuffs not found among `auras` (the target's debuffs from anyone), or nil when
--- any debuff's name is hidden, since then we can't tell.
-function M.MissingDebuffs(auras, role)
-	M.stats.missingChecks = M.stats.missingChecks + 1
-	local present = {}
-	for _, aura in ipairs(auras) do
-		local name = not ns.IsSecret(aura) and type(aura) == "table" and aura.name
-		if not name or ns.IsSecret(name) then
-			M.stats.missingUnknown = M.stats.missingUnknown + 1
-			return nil
-		end
-		present[name] = true
+local cells = {} -- WATCH key -> { frame =, slot =, missing = }
+M.cells = cells
+
+local function CellFor(key)
+	local cell = cells[key]
+	if not cell then
+		local size = ns.ModuleConfig("targetauras").size
+		local missing = ns.CreateIcon(M.anchor, size, { borderColor = MISSING_BORDER })
+		missing.icon:SetDesaturated(true)
+		missing.icon:SetAlpha(0.6)
+		local watch = WATCH[key]
+		cell = { frame = missing, slot = ns.CreateAuraSlot(missing, { unit = "target", size = size, border = HARM_BORDER,
+			filter = watch.mine and "HARMFUL|PLAYER" or "HARMFUL", include = ns.AuraIDs(watch.keys) }) }
+		cells[key] = cell
 	end
-	local missing = {}
-	local faerieNames = { ns.SpellName("faerieFire"), ns.SpellName("faerieFireFeral") }
-	-- A warrior's Demoralizing Shout does Demoralizing Roar's job.
-	local shout = ns.SafeReadable(C_Spell.GetSpellName, 1160)
-	for _, key in ipairs(M.WantedDebuffs(role)) do
-		local found = present[ns.SpellName(key)]
-		if key == "demoralizingRoar" and type(shout) == "string" and present[shout] then
-			found = true
-		end
-		if key == "faerieFire" or key == "faerieFireFeral" then
-			-- Either kind of Faerie Fire does the same job.
-			found = (faerieNames[1] and present[faerieNames[1]]) or (faerieNames[2] and present[faerieNames[2]])
-		end
-		if not found then
-			missing[#missing + 1] = key
-		end
-	end
-	return missing
+	return cell
 end
 
-local function AllDebuffs()
-	local ok, list = pcall(C_UnitAuras.GetUnitAuras, "target", "HARMFUL", 40)
-	if not ok or ns.IsSecret(list) or type(list) ~= "table" then
-		return nil
-	end
-	return list
+local function OnEnemy()
+	return ns.SafeReadable(UnitCanAttack, "player", "target") == true and ns.SafeReadable(UnitIsDead, "target") ~= true
 end
 
-local missingIcons = {}
+function M:UpdateWatch()
+	local cfg = ns.ModuleConfig("targetauras")
+	local previewing = ns.Previewing()
+	local wanted = previewing and { "faerieFire" } or (cfg.warnMissing and M.WantedDebuffs(ns.role)) or {}
+	local show = previewing or (#wanted > 0 and ns.InCombat() and OnEnemy())
+	local at = {}
+	for i, key in ipairs(wanted) do
+		at[key] = show and i or nil
+	end
+	for key in pairs(WATCH) do
+		local i = at[key]
+		if i then
+			local frame = CellFor(key).frame
+			frame:SetSize(cfg.size, cfg.size)
+			cells[key].slot:SetSize(cfg.size)
+			frame:ClearAllPoints()
+			frame:SetPoint("RIGHT", self.anchor, "LEFT", -6 - (i - 1) * (cfg.size + cfg.spacing), 0)
+			local castKey = key == "faerieFire" and FaerieKey() or key
+			frame.icon:SetTexture(ns.SpellIcon(ns.KnownSpell(castKey) or ns.SPELLS[castKey][2]))
+			frame:Show()
+			M.stats.watchShown = M.stats.watchShown + 1
+		elseif cells[key] then
+			cells[key].frame:Hide()
+		end
+	end
+end
+
+-- What a watched debuff's own spot shows doesn't belong in the row as well.
+local function RowExcludes()
+	local keys = {}
+	if ns.ModuleConfig("targetauras").warnMissing then
+		for _, key in ipairs(M.WantedDebuffs(ns.role)) do
+			for _, spell in ipairs(WATCH[key].keys) do
+				keys[#keys + 1] = spell
+			end
+		end
+	end
+	return ns.AuraIDs(keys), table.concat(keys, ",")
+end
 
 ---------------------------------------------------------------------------
--- "Let it bleed": one of your bleeds or DoTs is ticking on an enemy that's nearly dead, so you
--- can move on to the next one. The health check happens inside the client: a curve turns the
--- target's hidden health percentage into the cue's visibility, so ForeverDruid never sees the
--- number and never has to guess it.
+-- "Let it bleed": two conditions, both answered by the game. The cue sits inside a slot that only
+-- exists while one of your bleeds or DoTs is on the target, inside a frame whose visibility comes
+-- from a curve on the target's hidden health.
 ---------------------------------------------------------------------------
 
-M.stats.bleedChecks, M.stats.bleedCues, M.stats.bleedUnknownNames = 0, 0, 0
-
-local DOT_SPELLS = { "rake", "rip", "moonfire", "insectSwarm" }
 local bleedCurve, bleedCurveFor
 
 local function BleedCurve(threshold)
@@ -158,97 +143,72 @@ local function BleedCurve(threshold)
 	return curve
 end
 
--- Is one of your damaging bleeds or DoTs among your effects on the target? When the client hides
--- the names, Cat Form and Balance count any effect of yours (nearly all of theirs are damaging).
-local dotNames -- localized names, built on first use and again when the spellbook changes
-local function DotNames()
-	if not dotNames then
-		dotNames = {}
-		for _, key in ipairs(DOT_SPELLS) do
-			local name = ns.SpellName(key)
-			if name then
-				dotNames[name] = true
-			end
-		end
-		local pounce = ns.SpellName("pounceBleed")
-		if pounce then
-			dotNames[pounce] = true
-		end
-	end
-	return dotNames
-end
-ns.Listen("FD_SPELLS_CHANGED", function()
-	dotNames = nil
-end)
-
-function M.HasMyDot(auras)
-	local names = DotNames()
-	for _, aura in ipairs(auras) do
-		local name = not ns.IsSecret(aura) and type(aura) == "table" and aura.name
-		if not name or ns.IsSecret(name) then
-			M.stats.bleedUnknownNames = M.stats.bleedUnknownNames + 1
-			if ns.form == "cat" or ns.role == "balance" then
-				return true
-			end
-		elseif names[name] then
-			return true
-		end
-	end
-	return false
+local function DressCue(parent)
+	parent:SetSize(180, 20)
+	local icon = parent:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(18, 18)
+	icon:SetPoint("LEFT")
+	icon:SetTexture(ns.SpellIcon(1079))
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	local text = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	text:SetPoint("LEFT", icon, "RIGHT", 4, 0)
+	text:SetTextColor(1, 0.35, 0.25)
+	text:SetText(L["Let it bleed - next target"])
 end
 
-local function StackText(aura)
-	-- Prefer the client's formatter (handles secret counts) when the instance ID is usable.
-	local id = aura.auraInstanceID
-	if not ns.IsSecret(id) and id then
-		local ok, text = pcall(C_UnitAuras.GetAuraApplicationDisplayCount, "target", id, 2)
-		if ok then
-			return text
-		end
+function M:UpdateBleedCue()
+	local cfg = ns.ModuleConfig("targetauras")
+	local previewing = ns.Previewing()
+	self.cueSample:SetShown(previewing and true or false)
+	local curve = not previewing and cfg.letItBleed and OnEnemy() and BleedCurve(cfg.bleedThreshold or 0.2)
+	if not curve then
+		self.cue:Hide()
+		return
 	end
-	local applications = aura.applications
-	if ns.IsSecret(applications) then
-		return ""
+	M.stats.bleedChecks = M.stats.bleedChecks + 1
+	local ok, alpha = pcall(UnitHealthPercent, "target", false, curve)
+	if ok then
+		self.cue:SetAlpha(alpha) -- secret is fine: the client applies it
+		self.cue:Show()
+	else
+		self.cue:Hide()
 	end
-	return (applications and applications > 1) and tostring(applications) or ""
 end
 
-local function IconFor(index, parent, size)
-	local frame = icons[index]
-	if not frame then
-		frame = ns.CreateIcon(parent, size, { reverse = true, count = true, borderColor = { 0.6, 0.1, 0.1, 0.9 } })
-		icons[index] = frame
-	end
-	frame:SetSize(size, size)
-	return frame
-end
+---------------------------------------------------------------------------
+-- The module
+---------------------------------------------------------------------------
+
+local samples = {}
 
 -- Shown while unlocked: Rake, Rip and Moonfire with timers, plus a 3-stack.
 function M.SampleList()
-	return {
-		ns.SampleAura(1822, 9, 6),
-		ns.SampleAura(1079, 12, 10),
-		ns.SampleAura(8921, 12, 3, 3),
-	}
-end
-
-local function ApplyAura(frame, aura, friendly)
-	frame.icon:SetTexture(aura.icon)
-	local ok = pcall(frame.cooldown.SetCooldownFromExpirationTime, frame.cooldown, aura.expirationTime, aura.duration)
-	if not ok then
-		frame.cooldown:Clear()
-	end
-	frame.count:SetText(StackText(aura))
-	if friendly then
-		frame.border:SetColorTexture(0.1, 0.6, 0.2, 0.9)
-	else
-		frame.border:SetColorTexture(0.6, 0.1, 0.1, 0.9)
-	end
+	return { ns.SampleAura(1822, 9, 6), ns.SampleAura(1079, 12, 10), ns.SampleAura(8921, 12, 3, 3) }
 end
 
 function M:Init()
 	local cfg = ns.ModuleConfig("targetauras")
 	self.anchor = ns.CreateAnchor("targetauras", cfg.size, cfg.size, { "CENTER", "CENTER", 0, -140 }, L["My effects on target"], { fade = true })
+	-- Your debuffs are only ever on enemies and your buffs on friends, so both groups can stay on.
+	self.row = ns.CreateAuraRow(self.anchor, {
+		unit = "target", size = cfg.size, spacing = cfg.spacing, max = cfg.max, point = { "CENTER", self.anchor, "CENTER" },
+		groups = {
+			{ key = "harmful", filter = "HARMFUL|PLAYER", border = HARM_BORDER },
+			{ key = "helpful", filter = "HELPFUL|PLAYER", border = HELP_BORDER },
+		},
+	})
+
+	local cue = CreateFrame("Frame", nil, self.anchor)
+	cue:SetSize(180, 20)
+	cue:SetPoint("BOTTOM", self.anchor, "TOP", 0, 4)
+	cue:Hide()
+	self.cue = cue
+	self.cueSlot = ns.CreateAuraSlot(cue, { unit = "target", filter = "HARMFUL|PLAYER", include = ns.AuraIDs(DOT_SPELLS), dress = DressCue })
+	local sample = CreateFrame("Frame", nil, self.anchor)
+	sample:SetPoint("BOTTOM", self.anchor, "TOP", 0, 4)
+	DressCue(sample)
+	sample:Hide()
+	self.cueSample = sample
 
 	local function Refresh()
 		if self.enabled then
@@ -260,131 +220,46 @@ function M:Init()
 			ns.Debounce("targetauras", 0.05, Refresh)
 		end
 	end
-	ns.OnUnit("UNIT_AURA", "target", Queue)
-	-- Health moves faster than auras: just re-apply the cue's visibility.
+	ns.On("PLAYER_TARGET_CHANGED", Queue)
+	ns.On("PLAYER_REGEN_DISABLED", Refresh)
+	ns.On("PLAYER_REGEN_ENABLED", Queue)
+	ns.OnUnit("UNIT_FLAGS", "target", Queue) -- it died, or turned on you
 	ns.OnUnit("UNIT_HEALTH", "target", function()
 		if self.enabled then
 			self:UpdateBleedCue()
 		end
 	end)
-
-	local cue = CreateFrame("Frame", nil, self.anchor)
-	cue:SetSize(160, 20)
-	cue:SetPoint("BOTTOM", self.anchor, "TOP", 0, 4)
-	local cueIcon = cue:CreateTexture(nil, "ARTWORK")
-	cueIcon:SetSize(18, 18)
-	cueIcon:SetPoint("LEFT", cue, "LEFT", 0, 0)
-	cueIcon:SetTexture(ns.SpellIcon(1079))
-	cueIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-	local cueText = cue:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	cueText:SetPoint("LEFT", cueIcon, "RIGHT", 4, 0)
-	cueText:SetTextColor(1, 0.35, 0.25)
-	cueText:SetText(L["Let it bleed - next target"])
-	cue:Hide()
-	self.cue = cue
-	ns.On("PLAYER_TARGET_CHANGED", Queue)
 	ns.Listen("FD_LOCK_CHANGED", Queue)
-	-- Auras can drop without an event reaching us (target out of range); re-check now and then,
-	-- while there is a target. Losing or changing it raises PLAYER_TARGET_CHANGED.
-	C_Timer.NewTicker(1, function()
-		if ns.SafeReadable(UnitExists, "target") then
-			Queue()
+	ns.Listen("FD_ROLE_CHANGED", Queue)
+	ns.Listen("FD_FORM_CHANGED", Queue)
+	ns.Listen("FD_SPELLS_CHANGED", function()
+		self.excluded = nil
+		self.cueSlot:SetSpells(ns.AuraIDs(DOT_SPELLS))
+		for key, cell in pairs(cells) do
+			cell.slot:SetSpells(ns.AuraIDs(WATCH[key].keys))
 		end
+		Queue()
 	end)
 end
 
 function M:Refresh()
 	local cfg = ns.ModuleConfig("targetauras")
 	local previewing = ns.Previewing()
-	local list = previewing and M.SampleList() or M.Collect(cfg.max)
-	local friendly = not previewing and ns.SafeReadable(UnitCanAttack, "player", "target") == false
-	local size, spacing = cfg.size, cfg.spacing
-	local count = #list
-	local shown = 0
-	for i, aura in ipairs(list) do
-		local frame = IconFor(i, self.anchor, size)
-		local x = (i - 1) * (size + spacing)
-		if frame.fdX ~= x then -- the row redraws on every aura change; a slot only moves with the settings
-			frame.fdX = x
-			frame:ClearAllPoints()
-			frame:SetPoint("LEFT", self.anchor, "LEFT", x, 0)
-		end
-		local ok = pcall(ApplyAura, frame, aura, friendly)
-		frame:SetShown(ok)
-		if ok then
-			shown = shown + 1
-		end
+	local room = math.min(cfg.max, ROOM)
+	self.anchor:SetSize(room * cfg.size + (room - 1) * cfg.spacing, cfg.size)
+	self.row:Configure(cfg.size, cfg.spacing, cfg.max)
+	local exclude, signature = RowExcludes()
+	if self.excluded ~= signature then
+		self.excluded = signature
+		self.row:SetSpells("harmful", nil, exclude)
 	end
-	for i = count + 1, #icons do
-		icons[i]:Hide()
-	end
-	M.stats.shown = shown
-
-	-- Missing debuffs after your own, on enemies in combat.
-	local missing = {}
-	if previewing then
-		missing = { "faerieFire" }
-	elseif cfg.warnMissing and ns.InCombat() and #M.WantedDebuffs(ns.role) > 0
-		and ns.SafeReadable(UnitCanAttack, "player", "target") == true then
-		local debuffs = AllDebuffs()
-		missing = debuffs and M.MissingDebuffs(debuffs, ns.role) or {}
-	end
-	for i, key in ipairs(missing) do
-		local frame = missingIcons[i]
-		if not frame then
-			frame = ns.CreateIcon(self.anchor, size, { borderColor = { 0.9, 0.1, 0.1, 1 } })
-			missingIcons[i] = frame
-		end
-		frame:SetSize(size, size)
-		frame:ClearAllPoints()
-		frame:SetPoint("LEFT", self.anchor, "LEFT", (count + i - 1) * (size + spacing) + 6, 0)
-		local spellID = ns.KnownSpell(key) or (ns.SPELLS[key] and ns.SPELLS[key][2])
-		frame.icon:SetTexture(spellID and ns.SpellIcon(spellID) or 134400)
-		frame.icon:SetDesaturated(true)
-		frame:SetAlpha(0.85)
-		frame:Show()
-	end
-	if #missing > 0 and not previewing then
-		M.stats.missingWarnings = M.stats.missingWarnings + 1
-	end
-	for i = #missing + 1, #missingIcons do
-		missingIcons[i]:Hide()
-	end
-	self.hasMyDot = not previewing and #list > 0 and M.HasMyDot(list) or false
+	self.row:SetShown(not previewing)
+	local list = previewing and M.SampleList() or {}
+	M.stats.samples = #list
+	ns.DrawSamples(samples, self.anchor, list, cfg.size, cfg.spacing, HARM_BORDER)
+	self:UpdateWatch()
 	self:UpdateBleedCue()
-
-	local total = count + #missing
-	self.anchor:SetSize(math.max(size, total * size + math.max(total - 1, 0) * spacing + (#missing > 0 and 6 or 0)), size)
 	self.anchor:Show()
-end
-
-function M:UpdateBleedCue()
-	local cfg = ns.ModuleConfig("targetauras")
-	local cue = self.cue
-	if ns.Previewing() then
-		cue:SetAlpha(1)
-		cue:Show()
-		return
-	end
-	if not (cfg.letItBleed and self.hasMyDot)
-		or ns.SafeReadable(UnitCanAttack, "player", "target") ~= true then
-		cue:Hide()
-		return
-	end
-	local curve = BleedCurve(cfg.bleedThreshold or 0.2)
-	if not curve then
-		cue:Hide()
-		return
-	end
-	M.stats.bleedChecks = M.stats.bleedChecks + 1
-	local ok, alpha = pcall(UnitHealthPercent, "target", false, curve)
-	if ok then
-		cue:SetAlpha(alpha) -- secret is fine: the client applies it
-		cue:Show()
-		M.stats.bleedCues = M.stats.bleedCues + 1
-	else
-		cue:Hide()
-	end
 end
 
 function M:Enable()

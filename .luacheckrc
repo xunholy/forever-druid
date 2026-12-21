@@ -49,7 +49,7 @@ read_globals = {
 	"UnitThreatSituation", "UnitDetailedThreatSituation", "UnitThreatPercentageOfLead", "UnitAttackSpeed",
 	"IsInGroup", "UnitGroupRolesAssigned", "UnitIsConnected", "EventRegistry", "C_CVar", "C_CooldownViewer", "UnitIsVisible", "UnitHealthPercent",
 	"TooltipDataProcessor", "ItemRefTooltip", "GetInventoryItemLink", "GetInventoryItemID", "GetActionText", "PlayerFrame_GetManaBar", "PlayerFrameManaBar", "PlayerFrame", "PlayerFrame_ToPlayerArt", "hooksecurefunc", "UnitInRange", "ATTRIBUTE_NOOP",
-	"C_NamePlate", "LibStub", "UnitReaction", "UnitIsPlayer", "UnitIsDead", "UnitIsUnit", "UnitClassification",
+	"SettingsPanel", "HideUIPanel", "C_NamePlate", "AuraContainerSortMethod", "UnitIsGhost", "LibStub", "UnitReaction", "UnitIsPlayer", "UnitIsDead", "UnitIsUnit", "UnitClassification",
 	"IsStealthed", "GetRealZoneText",
 	"_G",
 }

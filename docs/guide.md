@@ -54,12 +54,15 @@ one piece bigger pushes the rest down rather than overlapping.
 
 Separate from the column: **reminders** above your character, **alerts** just above the column,
 and the **HoT tracker** to its left. The HUD can fade out of
-combat (off by default) and hides while you're mounted, dead, on a taxi or in a vehicle.
+combat (off by default) and hides while you're mounted, dead, on a taxi or in a vehicle. A faded
+HUD comes back in full when you target an enemy or Prowl, before the fight starts.
 
 ## Moving and arranging
 
-Right-click the minimap icon, or type `/fd unlock`. Every piece shows a green box with its name,
-filled with sample icons so empty rows have something to place.
+Right-click the minimap icon, type `/fd unlock`, or click **Move the HUD...** in the settings. Every
+piece shows a green box with its name, filled with sample icons so empty rows have something to
+place. A small bar at the top of the screen has **Done**, the grid, the sample icons and **Reset
+positions**.
 
 - **Drag any piece in the column** to move the whole column.
 - **Shift-drag a piece** to pull it out and give it a spot of its own. Put it back with
@@ -67,16 +70,16 @@ filled with sample icons so empty rows have something to place.
 - **Hover a piece and use the arrow keys** to nudge it one pixel (Shift: ten).
 - **`/fd grid`** shows an alignment grid with the screen centre marked.
 
-**Right-click a piece** (while unlocked) for its own menu: its settings, hide it, give it its own
-spot or put it back in the column, reset its position. Hovering a piece explains what it shows.
+**Right-click a piece** (while unlocked) for its own menu: its settings, hide it, change its size,
+give it its own spot or put it back in the column, reset its position. Hovering a piece explains what it shows.
 
-Lock again with another right-click on the minimap icon or `/fd lock`. You can't unlock or lock during combat. Key
+Click **Done** to lock it again, or right-click the minimap icon, or type `/fd lock`. A fight locks
+it for you, and you can't unlock during one. Key
 bindings for unlock, the quick menu and the settings panel are under **Key Bindings > AddOns**.
 
-**Quick settings.** Left-click the minimap icon for a menu covering most day-to-day changes: play
-style, unlock and role at the top, then grouped submenus for HUD parts, look, forms, reminders,
-spells and macros, and profiles. The same menu
-opens from Forever Druid's entry in the minimap addon menu. Shift-click the icon for the full
+**Quick settings.** Left-click the minimap icon for a menu covering most day-to-day changes:
+unlocking, play style, role and HUD parts at the top, then submenus for look, reminders, spells and
+macros, and profiles. The same menu opens from Forever Druid's entry in the minimap addon menu. Shift-click the icon for the full
 settings. Drag the icon round the minimap to move it; hide it from its own menu and bring it back
 with `/fd minimap`.
 
@@ -105,7 +108,7 @@ separately on the Mana bar settings page, so you can run both, either or neither
 into the player frame** for a plain bar hanging under the frame, with its own height; either kind
 can be nudged up or down.
 
-**Let it bleed.** When your Rake or Rip is ticking on an enemy below a health threshold (20% by
+**Let it bleed.** When your Rake, Rip, Pounce, Lacerate, Moonfire or Insect Swarm is ticking on an enemy below a health threshold (20% by
 default), "Let it bleed - next target" appears above the target row. The game evaluates the
 target's health; Forever Druid can't see it, so this is "nearly dead and bleeding", not a
 guarantee. Tune the threshold on the target settings page.
@@ -121,9 +124,8 @@ after you lose one you were holding. Mobs another tank is meant to hold don't tr
 "Also when solo" if you want it outside groups.
 
 **Growl missed.** "Growl missed - taunt again!" when the mob still isn't on you shortly after a
-Growl.
-
-Both depend on Forever letting addons read threat. If it doesn't, they stay silent.
+Growl. It only speaks up when it's sure your target is the mob you taunted: not if another enemy was
+under your mouse (FD Growl taunts that one first), and not if you've changed target since.
 
 ## Caster form: healing and Balance
 
@@ -135,7 +137,7 @@ their own role.
 **Five-second rule.** Spending mana pauses your normal mana regeneration for five seconds. A thin
 bar fills over those five seconds after each mana-costing cast.
 
-**Healer:** Nature's Swiftness, Swiftmend, Tranquility, Innervate and Rebirth on the cooldown row,
+**Healer:** Wild Growth, Nature's Swiftness, Swiftmend, Tranquility, Innervate and Rebirth on the cooldown row,
 plus the [HoT tracker](#group-play).
 
 **Balance:** Starfall, Force of Nature, Hurricane, Nature's Swiftness; Nature's Grace alerts;
@@ -143,14 +145,14 @@ warnings when Faerie Fire, Moonfire or Insect Swarm are missing from your target
 
 ## Your target
 
-**My effects on target** shows your DoTs on an enemy (Rake, Rip, Moonfire, Insect Swarm, Faerie
-Fire) or your HoTs on a friend (Rejuvenation, Regrowth), with timers that keep running in combat.
+**My effects on target** shows your DoTs on an enemy (Rake, Rip, Moonfire, Insect Swarm) or your
+HoTs and buffs on a friend, with timers. The game draws them, so they keep up in combat.
 
-**Missing debuffs.** In combat, a dimmed red-framed icon for what your role should keep on an
-enemy: Faerie Fire (Cat), Demoralizing Roar and Faerie Fire (Bear), Faerie Fire, Moonfire and
-Insect Swarm (Balance). Another druid's Faerie Fire or a warrior's Demoralizing Shout counts. It
-only shows when the game lets addons name the target's debuffs, and a target immune to a debuff
-will keep showing it.
+**Debuffs to keep up.** In combat, a fixed spot to the left of the row for each debuff your role
+should keep on an enemy: Faerie Fire (Cat), Demoralizing Roar and Faerie Fire (Bear), Faerie Fire,
+Moonfire and Insect Swarm (Balance). While it's missing you see a dimmed red-framed icon; once it's
+on, its real icon and timer take that spot. Another druid's Faerie Fire or a warrior's Demoralizing
+Shout counts. A target immune to a debuff will keep showing it as missing.
 
 ## Cooldowns
 
@@ -167,14 +169,13 @@ These use the client's own checks, so they work in combat. Add your own spells w
 
 ## Buffs, procs and alerts
 
-**Buffs & procs** shows Clearcasting, Tiger's Fury, Barkskin, Enrage, Frenzied Regeneration,
-Nature's Grasp, Innervate, Dash and Nature's Swiftness with timers. Forever hides buffs from addons
-during combat, so a buff already up when the fight starts stays shown, dimmed, until it would have
-run out; one gained mid-fight appears once combat ends.
+**Buffs & procs** shows Clearcasting, Tiger's Fury, Berserk, Barkskin, Enrage, Frenzied
+Regeneration, Nature's Grasp, Innervate, Dash and Nature's Swiftness with timers, including ones you
+gain mid-fight.
 
-**Alerts** show Clearcasting and Nature's Grace as a large icon the moment they trigger, when the
-game names the buff as it's gained (it may not on Forever; the probe records whether it does).
-Optional sound.
+**Alerts** show Clearcasting and Nature's Grace as a large icon that flashes as they trigger. There's
+no sound for procs: during a fight the game draws the buff but doesn't tell addons it arrived.
+Losing aggro and a missed Growl can play one.
 
 ## Aggro radius
 
@@ -190,11 +191,11 @@ or over 45. (The long-standing rule of thumb is 20, but the first pulls measured
 out near 13.) A `??` mob shows `24y+`. Mind Soothe and Soothe
 Animal take 10 yards off, as Forever's own spell data says.
 
-**Threat, once a mob is fighting.** In a group the same spot switches to your threat on that mob: a
-percentage and a colour. In Bear Form green means it's safely on you, yellow that someone is
-catching up, orange that you're about to lose it and red that someone else has it; the number is
-your lead over the next player (`130%` is 30% ahead). In any other form the colours run the other
-way, green for "not on you", and the number is how close you are to pulling it. It's off when
+**Threat, once a mob is fighting.** In a group the same spot switches to a colour for your threat on
+that mob. In Bear Form green means it's safely on you, yellow that someone is
+catching up, orange that you're about to lose it and red that someone else has it. In any other form the colours run the
+other way, green for "not on you". Forever keeps the exact percentage from addons; if it ever shares
+it, the number appears too. It's off when
 you're alone (every mob is yours) unless you tick **Also when solo**, and it shows nothing where
 Forever doesn't share threat.
 
@@ -219,8 +220,9 @@ they stay up while you're mounted. Druids only, like the rest of Forever Druid.
 
 ## Group play
 
-**HoT tracker** (on in a group). One row per member and you, with your HoTs and their timers. A
-Rebirth icon appears next to someone who's dead, and an Innervate icon fades in next to a healer
+**HoT tracker** (on in a group). One row per member and you, with your Rejuvenation, Regrowth and
+Wild Growth and their timers. A Rebirth icon appears next to someone who's dead and hasn't released,
+if you have the seed for it, with Rebirth's own cooldown on it, and an Innervate icon fades in next to a healer
 under about a third of their mana. Their mana is hidden from the addon; the game applies the fade.
 
 **Click-to-heal** is the game's own. The click-binding button in the game's Keybindings options
@@ -241,6 +243,9 @@ Out of combat, icons above your character for:
 - a **trainer visit** after each even level, until you open a druid trainer
 - **unspent talent points**
 - the **Bear Form** (level 10) and **Cat Form** (level 20) class quests, until you have the form
+
+Mark of the Wild, Thorns and Omen of Clarity also show when they have two minutes left, so you can
+refresh before a pull. Set the time, or 0 for only once it's gone, on the Reminders page.
 
 Click a buff reminder to cast it, or **right-click** to hide it for 30 minutes. The trainer,
 class-quest and talent reminders go away with **any click**: the trainer one until your next even
@@ -386,8 +391,12 @@ Two settings on the main page, both off by default:
 ## Profiles and sharing
 
 Settings are stored in profiles shared across characters; everyone starts on `Default`.
-`/fd profile use Tank` puts a character on its own profile (after `/reload`). See
-[commands](commands.md#profiles) for copy, reset and delete.
+Pick a profile, or make a new one from a copy of the current one, under **Profiles** on the main
+settings page or in the minimap menu; it applies straight away. `/fd profile use Tank` does the same.
+See [commands](commands.md#profiles) for copy, reset and delete. Profiles can't be changed during
+combat.
+
+**Reset this page** at the bottom of each part's settings puts just that part back to its defaults.
 
 **Share this profile...** on the main settings page (or `/fd profile export`) gives you a text
 string; **Import a profile...** adds someone else's string as a new profile without touching
@@ -399,6 +408,7 @@ changes your macros and action bars.
 - **Icon style:** minimal (cropped with a thin frame) or Blizzard (the icon's own border)
 - **Overall scale**, and a scale per part of the HUD
 - **Opacity out of combat:** fully visible, faded, faint or hidden
+- **Fully visible with an enemy targeted:** a faded HUD wakes up before the fight
 - **Hide while mounted**
 - **Smooth bars:** mana, energy and rage glide to new values
 

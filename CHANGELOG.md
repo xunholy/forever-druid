@@ -10,7 +10,15 @@
 - Unlock the HUD while the game's Edit Mode is open (off by default; main settings page), so the
   HUD can be placed along with everything else.
 - Leave cooldowns and buffs to the game's Cooldown Manager (off by default): while it's switched
-  on, Forever Druid's own cooldown and buff rows hide.
+  on, Forever Druid's own cooldown and buff rows hide. The play style window offers it when the
+  Cooldown Manager is on.
+- While the HUD is unlocked, a small bar has Done, Grid, Sample icons and Reset positions. Closing it
+  locks the HUD, and so does starting a fight.
+- "Move it..." and "Reset this page" on every part's settings page, and a size menu when you
+  right-click an unlocked piece.
+- Mark of the Wild, Thorns and Omen of Clarity reminders appear when two minutes are left (adjustable).
+- A faded HUD comes back in full when you target an enemy or Prowl, and fades out smoothly.
+- Wild Growth on the healer cooldown row and in the HoT tracker, and Berserk on the Cat and Bear rows.
 
 **Removed**
 - Combo point pips, the click-to-heal frames and the form bar. The game has its own: combo points
@@ -20,6 +28,12 @@
   a development tool and still runs from a source checkout.
 
 **Changed**
+- Profiles apply at once: no `/reload` after switching, copying, resetting or importing. The settings
+  page and minimap menu can create them.
+- The minimap menu is reordered: unlock, play style, role and HUD parts first. Mana bar options are
+  under Look; the grid and sample icons are on the move bar.
+- The alert sound is for losing aggro and a missed Growl only. The game doesn't tell addons when a
+  proc arrives in combat.
 - Sliders and dropdowns in the settings are the game's current ones. The old slider came from a
   template Blizzard has marked deprecated; the choices that used to cycle on a click are menus.
 - Forever Druid now loads only on a druid on WoW Forever. On any other class, or on another
@@ -37,6 +51,15 @@
   ones you had stay ticked and nothing is deleted.
 
 **Fixed**
+- Your DoTs, HoTs, buffs and proc alerts now show and update during combat. Forever refuses to list
+  auras for addons there, so the target row and HoT tracker froze and procs never appeared. The game's
+  own aura containers draw them now.
+- Missing debuffs and "Let it bleed" work in combat, for the same reason. Someone else's Rip no longer
+  counts as yours.
+- The Powershift cue finds Furor. It looked in the spellbook, where Forever doesn't list it.
+- "Growl missed" stays quiet when the Growl went to the mob under your mouse or you've since changed
+  target, and "Losing aggro!" doesn't fire while a fresh Growl is holding the mob.
+- The Rebirth hint needs a seed, ignores members who have released, and shows Rebirth's cooldown.
 - FD Rebirth no longer takes you out of Bear or Cat Form when there's nobody dead under your
   mouse or targeted. It used to drop the form first and then find it had nothing to cast.
 - FD Rejuvenation, FD Mark, FD Cleanse and FD Rebirth are still created when the two-spell
@@ -44,6 +67,9 @@
   fall back to the one spell. A macro with no shorter version now says "too long for a macro in
   this language" on the Macros page instead of "not created yet".
 - The aggro radius could raise an error if the game hid a nameplate from addons.
+- Your character keeps its settings profile, macro record and dismissed reminders when the game
+  stops telling addons the realm name, which Blizzard has announced for Forever. They're saved
+  under character name and realm, and a blank realm would have started the character afresh.
 - FD Bear Rejuv's description said to keep pressing. One press too many starts it over and
   takes you out of Bear Form again, so it now says to stop once you're a bear.
 

@@ -182,6 +182,7 @@ do
 	check(menu:Find("Look", "HUD size", "125%"):Selected() and not menu:Find("Look", "HUD size", "100%"):Selected(), "size radio shows the current choice")
 
 	menu:Find("Look", "Out of combat", "Faded"):Click()
+	W.Advance(0.6)
 	check(ns.db.fadeOutOfCombat == 0.6 and ns.anchors.cooldowns:GetAlpha() == 0.6, "fade out of combat applies")
 
 	menu:Find("Reminders", "Thorns", "Always"):Click()
@@ -190,7 +191,7 @@ do
 	check(not ns.db.modules.reminders.thorns and not ns.db.modules.reminders.thornsInBear, "Thorns: Never")
 	check(menu:Find("Reminders", "Thorns", "Never"):Selected(), "Thorns radio reflects the setting")
 
-	menu:Find("Forms", "Mana bar text", "percent"):Click()
+	menu:Find("Look", "Mana bar", "Text", "percent"):Click()
 	check(ns.db.modules.manabar.text == "percent", "mana bar text from the menu")
 
 	menu:Find("Unlock to move"):Click()
@@ -211,8 +212,14 @@ do
 	ForeverDruid_OnAddonCompartmentClick("ForeverDruid", "LeftButton", UIParent)
 	check(W.lastMenu and W.lastMenu:Find("HUD parts"), "the addon menu entry opens the same quick menu")
 
-	menu:Find("Profile", "Reload now"):Click()
-	check(W.reloaded, "profile submenu can reload")
+	menu:Find("Profile", "New profile..."):Click()
+	W.AcceptPopup("Raid")
+	check(ns.profileName == "Raid" and ns.db.modules.manabar.text == "percent", "New profile: a copy of the current one, in use at once")
+	W.lastMenu = nil
+	button:GetScript("OnClick")(button, "LeftButton")
+	menu = W.lastMenu
+	menu:Find("Profile", "Default"):Click()
+	check(ns.profileName == "Default" and not W.reloaded, "picking a profile switches without a reload")
 
 	menu:Find("Hide this minimap button"):Click()
 	check(ns.db.minimap.hide and not button:IsShown(), "hide from the menu")
@@ -255,7 +262,7 @@ do
 	W.Slash("unlock")
 	W.Advance(0.5)
 	check(#buffs.active == 3, "unlocked: buff row shows three sample buffs (" .. #buffs.active .. ")")
-	check(targets.stats.shown == 3, "unlocked: target row shows three sample DoTs (" .. targets.stats.shown .. ")")
+	check(targets.stats.samples == 3 and not targets.row.frame:IsShown(), "unlocked: target row shows three sample DoTs instead of real ones")
 	local reminderSamples = ns.modules.reminders.active
 	check(#reminderSamples > 0, "unlocked: reminders row has something to place")
 	W.Slash("lock")
@@ -501,20 +508,15 @@ do
 	W.Advance(5)
 	local alerts, party, targets = ns.modules.alerts, ns.modules.party, ns.modules.targetauras
 
-	-- Clearcasting from a readable "aura added" event; a hidden one is ignored.
+	-- Procs, gained mid-fight: drawn by the game.
 	W.Fire("PLAYER_REGEN_DISABLED")
 	W.state.inCombat = true
-	W.Fire("UNIT_AURA", "player", { addedAuras = { { spellId = 16870, auraInstanceID = 55, icon = 136170,
-		expirationTime = W.now + 15, duration = 15 } } })
-	check(alerts.active[55] ~= nil, "Clearcasting gained in combat shows as an alert")
-	W.Fire("UNIT_AURA", "player", { addedAuras = { { spellId = W.Secret(), auraInstanceID = W.Secret() } } })
-	check(alerts.stats.secretAdds >= 1 and alerts.active[56] == nil, "a hidden spell ID never shows an alert")
-	W.Fire("UNIT_AURA", "player", { removedAuraInstanceIDs = { 55 } })
-	check(alerts.active[55] == nil, "removed when the buff is used up")
-	W.Fire("UNIT_AURA", "player", { addedAuras = { { spellId = 16870, auraInstanceID = 57, expirationTime = W.now + 15, duration = 15 } } })
-	W.Advance(16)
-	alerts:Refresh()
-	check(alerts.active[57] == nil, "expires on its own if the removal never arrives")
+	W.state.auras["Clearcasting"] = { spellId = 16870, duration = 15, expirationTime = W.now + 15 }
+	W.state.auras["Thorns"] = { spellId = 467, duration = 600, expirationTime = W.now + 600 }
+	W.Fire("UNIT_AURA", "player")
+	check(table.concat(W.SeenIn(alerts.row.frame), ",") == "16870", "Clearcasting gained in combat shows as an alert, Thorns doesn't")
+	check(alerts.row.parts[1].button._AddAuraShownAnimation ~= nil, "and flashes as it appears")
+	W.state.auras["Clearcasting"], W.state.auras["Thorns"] = nil, nil
 
 	-- Threat in Bear Form: warns only on a readable "not tanking".
 	W.state.party = { party1 = { name = "Healbot", class = "PRIEST", role = "HEALER" } }
@@ -535,15 +537,34 @@ do
 	W.state.threat = nil
 	check(alerts.LosingAggro() == false, "threat hidden by the game: stays quiet")
 
-	-- Missing debuffs on an enemy in Bear Form: Demoralizing Roar and Faerie Fire, unless present.
-	W.state.targetAuras = {}
-	W.state.targetOtherDebuffs = { "Faerie Fire" }
-	local missing = targets.MissingDebuffs({ { name = "Faerie Fire" } }, "bear")
-	check(#missing == 1 and missing[1] == "demoralizingRoar", "bear: Faerie Fire from anyone counts; Demoralizing Roar missing")
-	check(targets.MissingDebuffs({ { name = W.Secret() } }, "bear") == nil, "a hidden debuff name: no warning at all")
-	check(#targets.MissingDebuffs({}, "healer") == 0, "healers aren't nagged about debuffs")
-	local withShout = targets.MissingDebuffs({ { name = "Faerie Fire" }, { name = "Demoralizing Shout" } }, "bear")
-	check(#withShout == 0, "a warrior's Demoralizing Shout counts for Demoralizing Roar")
+	-- Debuffs to keep up in Bear Form: a missing icon, covered by the real one while it's on.
+	local function Missing()
+		local out = {}
+		for key, cell in pairs(targets.cells) do
+			if cell.frame:IsVisible() and #W.SeenIn(cell.slot.frame) == 0 then
+				out[#out + 1] = key
+			end
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	W.state.targetAuras, W.state.targetOtherDebuffs = {}, {}
+	W.Fire("PLAYER_TARGET_CHANGED")
+	W.Advance(0.2)
+	check(Missing() == "demoralizingRoar,faerieFire", "bear, bare target: both missing (" .. Missing() .. ")")
+	W.state.targetOtherDebuffs = { { spellId = 9907 } }
+	check(Missing() == "demoralizingRoar", "another druid's Faerie Fire covers its icon")
+	W.state.targetOtherDebuffs = { { spellId = 17392 }, { spellId = 11556 } }
+	check(Missing() == "", "the Feral version counts, and a warrior's Demoralizing Shout counts for the Roar")
+	W.state.targetAuras = { { spellId = 9898 }, { spellId = 9904 } }
+	check(table.concat(W.SeenIn(targets.row.frame, "harmful"), ",") == "9904", "a watched debuff isn't in the row as well")
+	W.state.targetAuras, W.state.targetOtherDebuffs = {}, nil
+	W.state.targetHostile = false
+	W.Fire("PLAYER_TARGET_CHANGED")
+	W.Advance(0.2)
+	check(Missing() == "", "nothing on a friendly target")
+	W.state.targetHostile = true
+	check(#targets.WantedDebuffs("healer") == 0, "healers aren't nagged about debuffs")
 	W.state.inCombat = false
 	W.Fire("PLAYER_REGEN_ENABLED")
 	W.state.form = 0
@@ -552,21 +573,18 @@ do
 
 	-- Party panel: HoTs per member, Rebirth when dead, Innervate fade for healers.
 	W.state.party = {
-		party1 = { name = "Tankard", class = "WARRIOR", role = "TANK",
-			hots = { { icon = 136081, expirationTime = W.now + 10, duration = 12, name = "Rejuvenation" } } },
+		party1 = { name = "Tankard", class = "WARRIOR", role = "TANK", hots = { { spellId = 9841 } } },
 		party2 = { name = "Healbot", class = "PRIEST", role = "HEALER" },
 		party3 = { name = "Stabby", class = "ROGUE", dead = true },
 	}
 	W.Fire("GROUP_ROSTER_UPDATE")
 	W.Advance(1)
 	check(party.anchor:IsShown() and party.stats.rows == 4, "in a group: a row for you and each party member (" .. tostring(party.stats.rows) .. ")")
-	W.state.party.party1.hots = {
-		{ icon = 136078, expirationTime = W.now + 1700, duration = 1800, name = "Mark of the Wild" },
-		{ icon = 136104, expirationTime = W.now + 500, duration = 600, name = "Thorns" },
-		{ icon = 136081, expirationTime = W.now + 10, duration = 12, name = "Rejuvenation" },
-	}
-	local hots = party.HotsOn("party1")
-	check(#hots == 1 and hots[1].name == "Rejuvenation", "only HoTs show: Mark of the Wild and Thorns are left out")
+	W.state.party.party1.hots = { { spellId = 9885 }, { spellId = 9910 }, { spellId = 9841 }, { spellId = 9858, mine = false } }
+	W.state.inCombat = true
+	check(table.concat(W.SeenIn(party.rowFrames[2].hots.frame), ",") == "9841",
+		"my HoTs, in combat too; not Mark of the Wild, Thorns or another druid's Regrowth")
+	W.state.inCombat = false
 	ns.db.modules.party.size = 30
 	party:Refresh()
 	local rowIcon = nil
@@ -577,13 +595,26 @@ do
 	end
 	check(rowIcon ~= nil, "changing the size resizes rows already on screen")
 	ns.db.modules.party.size = 20
-	check(party.stats.failures == 0, "party HoT lookups succeed")
+	party:Refresh()
+	-- Rebirth: known, with a seed, and only while they're still in their body.
+	table.insert(W.state.spellbook, { 20484, "Rebirth" })
+	W.Fire("SPELLS_CHANGED")
+	W.Advance(3)
+	local dead = party.rowFrames[4]
+	W.state.items[17034] = 1
+	party:Refresh()
+	check(dead.rebirth:IsShown(), "dead party member and a seed in your bags: Rebirth hint")
+	W.state.items[17034] = 0
+	party:Refresh()
+	check(not dead.rebirth:IsShown(), "no seed: no hint")
+	W.state.items[17034] = 1
+	W.state.party.party3 = { name = "Stabby", class = "ROGUE", ghost = true }
+	party:Refresh()
+	check(not dead.rebirth:IsShown(), "released to a ghost: no hint")
 	W.state.secretAuras = true
 	W.Advance(1)
 	check(#W.errors == 0, "hidden HoT details still draw without errors")
 	W.state.secretAuras = false
-	-- Dead yourself: no Rebirth hint on your own row.
-	party.HotsOn("player")
 	W.state.party = { party1 = { name = "Tankard", class = "WARRIOR", role = "TANK" } }
 	W.Fire("GROUP_ROSTER_UPDATE")
 	W.Advance(1)
@@ -628,38 +659,36 @@ do
 	W.Advance(5)
 	local targets = ns.modules.targetauras
 	W.state.targetExists, W.state.targetHostile = true, true
-	W.state.targetAuras = { { name = "Rake", icon = 132122, expirationTime = W.now + 9, duration = 9, auraInstanceID = 1 } }
+	local function CueSeen()
+		return targets.cue:IsShown() and #W.SeenIn(targets.cueSlot.frame) > 0
+	end
+	W.state.targetAuras = { { spellId = 9904 } }
 	W.Fire("PLAYER_TARGET_CHANGED")
 	W.Advance(1)
-	check(targets.cue:IsShown() and W.IsSecret(rawget(targets.cue, "_alpha")),
+	check(CueSeen() and W.IsSecret(rawget(targets.cue, "_alpha")),
 		"your Rake on an enemy: the cue's visibility comes from the client's own health check")
 	local queries = W.healthQueries or 0
 	W.Fire("UNIT_HEALTH", "target")
 	check((W.healthQueries or 0) > queries, "re-checked as the target's health changes")
 
-	W.state.targetAuras = { { name = "Faerie Fire", icon = 136033, expirationTime = W.now + 40, duration = 40, auraInstanceID = 2 } }
-	W.Fire("UNIT_AURA", "target", {})
-	W.Advance(1)
-	check(not targets.cue:IsShown(), "only Faerie Fire on it (no damage over time): no cue")
-
-	W.state.secretAuras = true
-	W.state.form = 1
-	W.Fire("UPDATE_SHAPESHIFT_FORM")
-	W.Fire("UNIT_AURA", "target", {})
-	W.Advance(1)
-	check(targets.cue:IsShown(), "in combat with hidden names, Cat Form counts your effects as bleeds")
-	W.state.secretAuras = false
-	W.state.form = 0
-	W.Fire("UPDATE_SHAPESHIFT_FORM")
+	W.state.targetAuras = { { spellId = 9907 } }
+	check(not CueSeen(), "only Faerie Fire on it (no damage over time): no cue")
+	W.state.targetOtherDebuffs = { { spellId = 9896 } }
+	check(not CueSeen(), "someone else's Rip: no cue")
+	W.state.targetAuras = { { spellId = 9896 } }
+	W.Fire("PLAYER_REGEN_DISABLED")
+	W.state.inCombat = true
+	W.Fire("UNIT_HEALTH", "target")
+	check(CueSeen(), "works in combat")
+	W.state.inCombat = false
+	W.Fire("PLAYER_REGEN_ENABLED")
 
 	W.state.targetHostile = false
-	W.state.targetAuras = { { name = "Rejuvenation", icon = 136081, expirationTime = W.now + 9, duration = 12, auraInstanceID = 3 } }
 	W.Fire("PLAYER_TARGET_CHANGED")
 	W.Advance(1)
 	check(not targets.cue:IsShown(), "friendly target: never")
 	ns.db.modules.targetauras.letItBleed = false
 	W.state.targetHostile = true
-	W.state.targetAuras = { { name = "Rip", icon = 132152, expirationTime = W.now + 12, duration = 12, auraInstanceID = 4 } }
 	W.Fire("PLAYER_TARGET_CHANGED")
 	W.Advance(1)
 	check(not targets.cue:IsShown(), "can be turned off")
@@ -672,7 +701,9 @@ do
 	section("powershift pips and cue, heal frames, form bar, tooltips, Growl check")
 	_G.ForeverDruidHealHeader = nil
 	local W, ns = fresh(function(W)
-		table.insert(W.state.spellbook, { 17061, "Furor", passive = true })
+		W.state.extraNames[17061] = "Furor" -- a talent: not in the spellbook on Forever
+		W.state.talents = { { spell = 17061, rank = 5 } }
+		W.RebuildNames()
 		table.insert(W.state.spellbook, { 774, "Rejuvenation" })
 		table.insert(W.state.spellbook, { 8936, "Regrowth" })
 		table.insert(W.state.spellbook, { 5185, "Healing Touch" })
@@ -694,7 +725,13 @@ do
 		end
 	end
 	check(secretPips >= 1, "pips are shown or hidden by the game from your hidden mana (" .. secretPips .. ")")
-	check(ps.HasFuror(), "Furor is detected from your spellbook")
+	check(ps.HasFuror(), "Furor is found in your talent tree")
+	W.state.talents[1].rank = 0
+	W.Fire("TRAIT_CONFIG_UPDATED")
+	check(not ps.HasFuror(), "and gone after a respec")
+	W.state.talents[1].rank = 5
+	W.Fire("TRAIT_CONFIG_UPDATED")
+	W.Advance(0.2)
 
 	-- Cue in combat: two nested fades, energy and mana, both decided by the client.
 	W.Fire("PLAYER_REGEN_DISABLED")
@@ -712,6 +749,7 @@ do
 	-- Growl: a readable "still not tanking" after it lands says it missed.
 	W.state.form = 2
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
+	W.state.targetExists, W.state.targetHostile = true, true
 	W.state.threat = 1
 	W.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 6795)
 	W.Advance(1)
@@ -720,6 +758,24 @@ do
 	W.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g2", 6795)
 	W.Advance(1)
 	check(ns.modules.alerts.stats.growlMisses == 1 and ns.modules.alerts.stats.growlUnknown >= 1, "threat hidden: says nothing")
+	W.state.threat = 1
+	W.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g3", 6795)
+	W.Fire("PLAYER_TARGET_CHANGED")
+	W.Advance(1)
+	check(ns.modules.alerts.stats.growlMisses == 1, "changed target before the check: says nothing")
+	W.state.mouseoverExists = true
+	W.Fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g4", 6795)
+	W.Advance(1)
+	check(ns.modules.alerts.stats.growlMisses == 1, "another enemy under the mouse (FD Growl taunts that one): says nothing")
+	W.state.mouseoverExists = nil
+	W.Fire("PLAYER_REGEN_DISABLED")
+	W.state.inCombat, W.state.threat = true, 2
+	W.state.party = { party1 = { name = "Stabby", class = "ROGUE" } }
+	check(not ns.modules.alerts.LosingAggro(), "threat level with someone just after a Growl isn't losing aggro")
+	W.Advance(3)
+	check(ns.modules.alerts.LosingAggro(), "a few seconds later it is")
+	W.state.party, W.state.inCombat = nil, false
+	W.Fire("PLAYER_REGEN_ENABLED")
 	W.state.form = 0
 	W.Fire("UPDATE_SHAPESHIFT_FORM")
 	W.Advance(0.5)

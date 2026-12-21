@@ -135,23 +135,22 @@ do
 	W.state.auras["Tiger's Fury"] = { spellId = 5217, duration = 6, expirationTime = W.now + 6 }
 	W.Fire("UNIT_AURA", "player", {})
 	W.Advance(0.2)
-	local buffs = ns.modules.buffs
-	local before = {}
-	for _, item in ipairs(buffs.active) do
-		before[item.key] = true
+	local buffs, target = ns.modules.buffs, ns.modules.targetauras
+	local function Seen(row, group)
+		return table.concat(W.SeenIn(row.frame, group), ",")
 	end
-	check(before.clearcasting and before.tigersFury, "buffs: Clearcasting and Tiger's Fury shown out of combat")
+	check(Seen(buffs.row) == "5217,16870", "buffs: Clearcasting and Tiger's Fury shown out of combat (" .. Seen(buffs.row) .. ")")
 
 	W.state.targetExists = true
 	W.state.targetHostile = true
 	W.state.targetAuras = {
-		{ icon = 132152, expirationTime = W.now + 9, duration = 9, applications = 0, auraInstanceID = 501 },
-		{ icon = 132122, expirationTime = W.now + 12, duration = 12, applications = 0, auraInstanceID = 502 },
+		{ spellId = 9896, auraInstanceID = 501 },
+		{ spellId = 9904, auraInstanceID = 502 },
 	}
+	W.state.targetOtherDebuffs = { { spellId = 12721, name = "Deep Wounds" } }
 	W.Fire("PLAYER_TARGET_CHANGED")
 	W.Advance(0.2)
-	local target = ns.modules.targetauras
-	check(target.stats.shown == 2, "target: two of my debuffs shown (got " .. tostring(target.stats.shown) .. ")")
+	check(Seen(target.row) == "9896,9904", "target: my Rip and Rake, not someone else's debuff (" .. Seen(target.row) .. ")")
 
 	-- The client fires PLAYER_REGEN_DISABLED just before lockdown starts.
 	W.Fire("PLAYER_REGEN_DISABLED")
@@ -166,23 +165,13 @@ do
 	W.Advance(3)
 	noErrors(W, "no Lua errors or blocked actions in combat")
 	check(cooldowns.stats.durationCalls > 0 and cooldowns.stats.durationFailures == 0, "cooldowns drawn from duration objects")
-	local during = {}
-	for _, item in ipairs(buffs.active) do
-		during[item.key] = item.stale and "stale" or "live"
-	end
-	check(during.clearcasting == "live", "Clearcasting still readable in combat (whitelisted aura)")
-	check(during.tigersFury == "stale", "Tiger's Fury kept, dimmed, when the client refuses the lookup")
-	check(target.stats.shown == 2, "target debuffs still drawn from secret fields in combat")
+	check(Seen(buffs.row) == "5217,16870" and Seen(target.row) == "9896,9904", "buffs and target debuffs carry on in combat")
+	W.state.auras["Barkskin"] = { spellId = 22812, duration = 15, expirationTime = W.now + 15 }
+	W.state.targetAuras[3] = { spellId = 9835, auraInstanceID = 503 }
+	W.Fire("UNIT_AURA", "player")
+	check(Seen(buffs.row) == "5217,16870,22812" and Seen(target.row) == "9896,9904,9835", "and ones gained mid-fight appear")
+	W.state.auras["Barkskin"] = nil
 	check(#reminders.active == 0, "reminders hidden in combat")
-
-	W.Advance(5) -- Tiger's Fury (6s) has now expired
-	W.Fire("UNIT_AURA", "player", {})
-	W.Advance(0.2)
-	local after = {}
-	for _, item in ipairs(buffs.active) do
-		after[item.key] = true
-	end
-	check(not after.tigersFury, "stale Tiger's Fury dropped once its timer ran out")
 
 	check(ForeverDruidProbe and #ForeverDruidProbe.snapshots >= 2, "probe auto-snapshots at login and first combat")
 	local snaps = ForeverDruidProbe and ForeverDruidProbe.snapshots or {}
@@ -193,7 +182,7 @@ do
 		end
 	end
 	check(snap.tag == "combat" and snap.power.mana.value == "<secret>", "combat snapshot records mana as <secret>")
-	check(snap.auraSecrecy and snap.auraSecrecy.clearcasting and snap.auraSecrecy.clearcasting.secret == false, "probe records per-aura secrecy")
+	check(snap.auraSecrecy and snap.auraSecrecy.clearcasting and snap.auraSecrecy.clearcasting.secret == true, "probe records per-aura secrecy")
 	check(snap.moduleStats and snap.moduleStats.targetauras, "probe records module stats")
 
 	W.Slash("unlock")
@@ -235,8 +224,19 @@ do
 	noErrors(W, "options panel widgets refresh cleanly")
 
 	W.Slash("profile use Tank")
-	check(ns.global.chars[ns.charKey] == "Tank" and ns.global.profiles.Tank, "profile switch recorded for next load")
-	W.Slash("profile copy Default")
+	check(ns.profileName == "Tank" and ns.global.chars[ns.charKey] == "Tank" and ns.db == ns.global.profiles.Tank, "profile switched at once")
+	ns.db.modules.manabar.width = 300
+	W.Slash("profile use Default")
+	check(ns.db.modules.manabar.width ~= 300 and ns.anchors.manabar:GetWidth() ~= 300, "and back, with the bar redrawn")
+	W.Slash("profile copy Tank")
+	check(ns.db.modules.manabar.width == 300 and ns.anchors.manabar:GetWidth() == 300, "copying another profile redraws too")
+	W.Slash("profile reset")
+	check(ns.db.modules.manabar.width == ns.defaults.modules.manabar.width, "reset puts the defaults back")
+	W.state.inCombat = true
+	W.Slash("profile use Tank")
+	W.Slash("profile reset")
+	W.state.inCombat = false
+	check(ns.profileName == "Default" and #W.blocked == 0, "no profile changes in combat")
 	W.Slash("profile delete Default")
 	check(ns.global.profiles.Default ~= nil, "the active profile can't be deleted")
 	W.Slash("profile delete Tank")
@@ -258,10 +258,10 @@ do
 	check(ns.role == "healer", "resto points -> healer role (got " .. tostring(ns.role) .. ")")
 	W.state.targetExists = true
 	W.state.targetHostile = false
-	W.state.targetAuras = { { icon = 136081, expirationTime = W.now + 12, duration = 12, applications = 0, auraInstanceID = 9 } }
+	W.state.targetAuras = { { spellId = 9841, auraInstanceID = 9 } }
 	W.Fire("PLAYER_TARGET_CHANGED")
 	W.Advance(0.2)
-	check(ns.modules.targetauras.stats.shown == 1, "my Rejuvenation on a friendly target is shown")
+	check(W.SeenIn(ns.modules.targetauras.row.frame, "helpful")[1] == 9841, "my Rejuvenation on a friendly target is shown")
 	C_Traits = nil
 	W.Fire("TRAIT_CONFIG_UPDATED")
 	W.Advance(0.2)
@@ -279,7 +279,19 @@ do
 	ns.UpdateVisibility()
 	ns.modules.cooldowns:Refresh()
 	local manaAnchor = ns.anchors.manabar
+	W.Advance(0.2)
+	check(manaAnchor:GetAlpha() < 1 and manaAnchor:GetAlpha() > 0.3, "fading eases out")
+	W.Advance(0.5)
 	check(manaAnchor:GetAlpha() == 0.3, "HUD faded to 0.3 out of combat")
+	W.state.targetExists, W.state.targetHostile = true, true
+	W.Fire("PLAYER_TARGET_CHANGED")
+	W.Advance(0.1)
+	check(manaAnchor:GetAlpha() == 1, "back at once with an enemy targeted")
+	ns.db.wakeOnTarget = false
+	ns.UpdateVisibility()
+	W.Advance(0.6)
+	check(manaAnchor:GetAlpha() == 0.3, "unless that's turned off")
+	W.state.targetExists, W.state.targetHostile = false, false
 	check(not ns.modules.cooldowns.anchor:IsShown(), "cooldowns hidden out of combat when asked")
 
 	-- InCombatLockdown() is still false while PLAYER_REGEN_DISABLED handlers run.
@@ -298,6 +310,7 @@ do
 	W.Fire("PLAYER_REGEN_ENABLED")
 	W.Advance(0.5)
 	check(not ns.modules.reminders.anchor:IsShown(), "reminders hidden once combat ended")
+	W.Advance(0.2)
 	check(manaAnchor:GetAlpha() == 0.3, "HUD fades again after combat")
 	noErrors(W, "no blocked actions after combat")
 end
@@ -505,11 +518,11 @@ do
 	W2.state.inCombat = false
 	W2.Fire("PLAYER_REGEN_DISABLED")
 	W2.state.inCombat = true
-	W2.Fire("UNIT_AURA", "player", { addedAuras = { { spellId = 16870 }, { spellId = W2.Secret() } } })
+	W2.Fire("UNIT_AURA", "player", { addedAuras = { { spellId = 16870 } } })
 	local snap = ns2.TakeSnapshot("caps")
 	local caps = snap.capabilities
-	check(caps and caps.auraAdded.readableID == 1 and caps.auraAdded.secretID == 1 and caps.auraAdded.clearcasting == 1,
-		"probe counts readable vs secret 'aura added' spell IDs in combat")
+	check(caps and (caps.auraAdded.readableID or 0) == 0,
+		"probe never counts a buff gained in combat as readable")
 	check(caps.threat == nil or caps.threatRaw == "<secret>", "probe records whether threat is secret")
 	check(caps.attackSpeed == 2.5, "probe records attack speed")
 	W2.state.inCombat = false
@@ -634,4 +647,44 @@ do
 	end
 	check(#W.errors == 0, "no Lua errors out of combat or in it, in any form (" .. #W.errors .. "): " .. table.concat(shown, " || "))
 	check(#W.blocked == 0, "no blocked actions")
+end
+
+do
+	section("realm name blanked by the client: the character keeps its saved key")
+	local saved = function()
+		ForeverDruidDB = { profiles = { Default = {}, Tank = { modules = { manabar = { width = 222 } } } },
+			chars = { ["Testdruid - Testrealm"] = "Tank", ["Otherdruid - Testrealm"] = "Default" } }
+	end
+	local W, ns = fresh(function(W)
+		saved()
+		W.state.realm = ""
+	end)
+	login(W)
+	check(ns.charKey == "Testdruid - Testrealm" and ns.profileName == "Tank" and ns.db.modules.manabar.width == 222,
+		"blank realm: the one saved key for this name is reused, with its profile (got " .. tostring(ns.charKey) .. ")")
+	noErrors(W, "no errors")
+
+	W, ns = fresh(function(W)
+		saved()
+		ForeverDruidDB.chars["Testdruid - Elsewhere"] = "Default"
+		W.state.realm = ""
+	end)
+	login(W)
+	check(ns.charKey == "Testdruid - " and ns.profileName == "Default",
+		"blank realm, same name saved on two realms: neither is guessed (got " .. tostring(ns.charKey) .. ")")
+
+	W, ns = fresh(function(W)
+		saved()
+		ForeverDruidDB.chars["Testdruid - "] = "Default"
+		W.state.realm = ""
+	end)
+	login(W)
+	check(ns.charKey == "Testdruid - " and ns.profileName == "Default", "a key already saved with a blank realm stays in use")
+
+	W, ns = fresh(function(W)
+		W.state.realm = ""
+	end)
+	login(W)
+	check(ns.charKey == "Testdruid - " and ns.profileName == "Default", "blank realm on a first login: a new key")
+	noErrors(W, "no errors")
 end

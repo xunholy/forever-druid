@@ -119,12 +119,13 @@ local function ProfileCommand(rest)
 	if action == "" or action == "list" then
 		ns.Print(L["profile"] .. ": " .. ns.profileName .. "  (" .. table.concat(ns.ProfileNames(), ", ") .. ")")
 	elseif action == "use" and name and name ~= "" then
-		ns.UseProfile(name)
-		ns.Print(L["switched to profile"] .. " " .. name .. " - /reload " .. L["to apply"])
+		if ns.UseProfile(name) then
+			ns.Print(L["switched to profile"] .. " " .. name)
+		end
 	elseif action == "copy" and name and name ~= "" then
 		if ns.CopyProfileFrom(name) then
-			ns.Print(L["copied"] .. " " .. name .. " - /reload " .. L["to apply"])
-		else
+			ns.Print(L["copied"] .. " " .. name)
+		elseif not ns.global.profiles[name] then
 			ns.Print(L["no profile named"] .. " " .. name)
 		end
 	elseif action == "export" then
@@ -132,8 +133,9 @@ local function ProfileCommand(rest)
 	elseif action == "import" then
 		ns.ShowShareWindow("import")
 	elseif action == "reset" then
-		ns.ResetProfile()
-		ns.Print(L["profile reset"] .. " - /reload " .. L["to apply"])
+		if ns.ResetProfile() then
+			ns.Print(L["profile reset"])
+		end
 	elseif action == "delete" and name and name ~= "" then
 		if ns.DeleteProfile(name) then
 			ns.Print(L["deleted"] .. " " .. name)

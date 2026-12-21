@@ -26,9 +26,8 @@ Forever Druid's probe recorded this on the launch client (1.60.1, build 70790):
 
 ## How Forever Druid shows hidden things
 
-**Hand the value straight to a widget.** The energy, rage and mana bars, the numbers on them, buff
-and DoT icons and their timers, and the party frames' health bars all take the hidden value as
-it is, and the game draws it. Cooldown spirals use the client's "duration objects", which draw
+**Hand the value straight to a widget.** The energy, rage and mana bars and the numbers on them take
+the hidden value as it is, and the game draws it. Cooldown spirals use the client's "duration objects", which draw
 correctly in combat (the probe recorded zero failures).
 
 **Let the game decide, with a curve.** The client can evaluate a hidden percentage against a curve
@@ -43,15 +42,27 @@ the addon supplies, and pass the result, still hidden, to a widget. Forever Drui
 - "Let it bleed" (the target's health under your threshold)
 - the Innervate hint (a healer's mana under about a third)
 
+**Describe the row and let the game fill it.** In combat an addon can't list auras at all: asking
+raises an error, and asking about one spell returns nothing. The client has a frame for this, the
+aura container. The addon says whose auras, which spells and what a button looks like; the game
+picks the auras and shows, hides and times the buttons, and never tells the addon what's there. The
+target row, buffs, proc alerts and HoT tracker are all containers. Two features come from laying them
+out cleverly:
+
+- *Missing debuffs:* the "missing" icon is always there, and a one-aura container sits exactly on
+  top. When the debuff is up, its icon covers the missing one.
+- *"Let it bleed":* the message is part of a button that exists only while one of your DoTs is on the
+  target, inside a frame faded by the target's health.
+
+Containers match spell IDs, not names, and every rank has its own, so Forever Druid lists all the
+ranks it knows (`ForeverDruid/Auras.lua`).
+
 **Use the client's own yes/no answers.** "Is this spell usable?", "is the target in range?" and
 "am I short on power?" come back as hidden booleans. The game can colour a texture from a hidden
 boolean, which is how the cooldown icons' dim, blue and red tints work in combat.
 
-**Check, then stay quiet.** Some features need information Forever may or may not hide: whether a
-gained buff is named in combat (proc alerts), whether threat is readable (aggro and Growl
-warnings), whether a target's debuffs can be identified (missing debuffs). Each one checks at the
-moment it's needed and shows nothing if the answer is hidden. It never guesses. The probe counts
-how often each check succeeds.
+**Check, then stay quiet.** Threat status is readable, so the aggro and Growl warnings use it, but
+they check each time and show nothing if the answer is ever hidden or could be about another mob.
 
 ### Aggro radius
 
@@ -85,19 +96,44 @@ From probe snapshots and bug logs on the launch client:
 - talent points per tree, Skyborne spell IDs, Omen of Clarity being a passive rather than a buff
   you cast
 - energy refilling continuously (no ticks), and Blizzard's rotation helper not being offered
-- threat being readable (the probe got real answers)
+- threat status being readable in combat, and the threat percentage not
+- listing auras failing in every combat snapshot, Clearcasting included
+- Furor missing from the spellbook, which is why talents are read from the talent tree
 - several sessions with Forever Druid enabled and no errors from it
 
 **Not yet seen in a real session** (built and tested against a model of the client, awaiting play):
 
 - whether the curve-based features draw as intended
 - the usable, power and range tints
-- proc alerts
+- the aura containers: target row, buffs, proc alerts, HoT tracker, missing debuffs, "Let it bleed"
 - the aggro and Growl warnings
-- missing-debuff icons
 
 The probe records each of these, so the next round of fixes comes from real data. If you play a
 druid on Forever and run the development version, sharing your probe file helps; see [reporting a bug](troubleshooting.md#reporting-a-bug).
+
+## Since launch
+
+Checked on 22 December 2026 against Blizzard's hotfix notes (through 18 December) and the Warcraft
+Wiki's API change lists. Nothing here has been re-run through the probe; it's a reading of the
+notes against the code.
+
+- **The client is still 1.60.1, interface 16001.** Blizzard has shipped newer builds of it (71542 is
+  the latest seen here), all with the same interface number, so the TOC is current.
+- **1.60.2 is on the test realm as interface 16002**, with the Hardcore ruleset. Its API changes
+  remove `C_Navigation`, `Minimap:UpdateMouseoverAtPoint` and the old Taxi and Tabard frame
+  functions, and make `UnitFullName` and `UnitNameUnmodified` hidden where `UnitName` already is.
+  Forever Druid uses none of them. The TOC needs 16002 added when 1.60.2 goes live.
+- **Realm names are going blank.** Blizzard has said `GetRealmName` will return an empty string on
+  Forever. Settings are keyed by character name and realm, so Forever Druid now reuses the key it
+  already saved for a character when the realm comes back empty.
+- **Stamina gives 15 health a point (was 10) past the first 20,** from 1 December. The item
+  tooltip takes health per Stamina from the client (`UnitHPPerStamina`) instead of assuming a
+  figure. Whether the client's answer followed the hotfix hasn't been checked in game:
+  `/dump UnitHPPerStamina("player")` shows it.
+- **Balance talents were renamed and reworked** on 25 November (Improved Wrath is Starlight
+  Wrath, Improved Moonfire is Moon and Stars, Moonfury became Dreamstate), and bear threat and
+  mitigation were retuned on 7 December. Forever Druid doesn't name any of those talents and
+  holds no threat or damage figures, so neither changes anything it shows.
 
 ## Where the facts come from
 

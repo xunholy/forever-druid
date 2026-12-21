@@ -144,7 +144,7 @@ function Builder:Button(label, width, onClick, tip)
 	return button
 end
 
--- A choice from a short list, as the game's own dropdown. display(value) names a value; without
+-- A choice from a short list (or a function returning one), as the game's own dropdown. display(value) names a value; without
 -- it the value itself is the text.
 function Builder:Cycle(label, values, get, set, tip, display)
 	local title = self.content:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -156,7 +156,7 @@ function Builder:Cycle(label, values, get, set, tip, display)
 	dropdown:SetPoint("TOPLEFT", 220, self.y)
 	dropdown:SetWidth(display and 300 or 220)
 	dropdown:SetupMenu(function(_, root)
-		for _, value in ipairs(values) do
+		for _, value in ipairs(type(values) == "function" and values() or values) do
 			root:CreateRadio(display and display(value) or L[value], function()
 				return get() == value
 			end, function()
@@ -226,7 +226,7 @@ ns.moduleCategories = {}
 
 local MODULE_NOTES = {
 	powershift = "Pips for how many shifts your mana affords, and a Powershift cue in Cat or Bear Form when it's worth it (needs the Furor talent). The game checks your hidden mana and energy itself.", -- luacheck: no max line length
-	alerts = "Clearcasting and Nature's Grace the moment they trigger, and a warning when you're losing aggro in Bear Form. Only shows what the game lets addons see during a fight.", -- luacheck: no max line length
+	alerts = "Clearcasting and Nature's Grace the moment they trigger, and a warning when you're losing aggro or a Growl misses in Bear Form.", -- luacheck: no max line length
 	party = "In a group: your HoTs on each party member with timers, a Rebirth hint when someone is dead, and an Innervate hint when a healer runs low on mana.",
 	powerbar = "Energy in Cat Form and rage in Bear Form.",
 	fsr = "After you spend mana, your normal mana regeneration pauses for five seconds. This bar fills over those five seconds.",
@@ -273,6 +273,11 @@ local function Finish(b)
 	b.panel:SetScript("OnShow", function()
 		b:Refresh()
 	end)
+	ns.Listen("FD_PROFILE_CHANGED", function()
+		if b.panel:IsVisible() then
+			b:Refresh()
+		end
+	end)
 end
 
 local function ConfirmReset()
@@ -295,7 +300,7 @@ function ns.ModuleStatus(key)
 	end
 	local note
 	if key == "powershift" then
-		note = ns.IsKnown("furor") and L["Furor found: cue active"] or L["pips only (the cue needs Furor)"]
+		note = ns.HasTalent("furor") and L["Furor found: cue active"] or L["pips only (the cue needs Furor)"]
 	elseif key == "party" then
 		note = L["shows in a group"]
 	elseif key == "aggroradius" then
@@ -385,12 +390,11 @@ local function MainPage()
 	b:Button(L["Choose how you play..."], 220, function()
 		ns.ShowPlaystyle()
 	end, L["Feral, tank, healer, Balance or levelling: switches on the parts that matter for it and off the rest. Change anything afterwards."])
+	b:Button(L["Move the HUD..."], 220, ns.StartMoving,
+		L["Closes this window and puts a green box round every piece, so you can drag them. Click Done when you're finished."])
 	Overview(b)
 
-	b:Header(L["Moving things"])
-	b:Button(L["Unlock / lock"], 160, function()
-		ns.SetUnlocked(not ns.db.unlocked)
-	end, L["Unlocked, every piece shows a green box you can drag. Arrow keys nudge the piece under your mouse by one pixel (Shift: ten)."])
+	b:Header(L["Layout"])
 	b:Button(L["Reset positions"], 160, ConfirmReset, L["Puts every piece back in its default place and back in the stack. Asks first."])
 	b:Check(L["Stack the HUD automatically"], function()
 		return ns.db.layout.stack
@@ -448,6 +452,12 @@ local function MainPage()
 		ns.db.fadeOutOfCombat = value
 		ns.UpdateVisibility()
 	end, L["How visible the HUD is outside a fight. It's always fully visible in combat."])
+	b:Check(L["Fully visible with an enemy targeted"], function()
+		return ns.db.wakeOnTarget
+	end, function(value)
+		ns.db.wakeOnTarget = value
+		ns.UpdateVisibility()
+	end, L["If you fade the HUD out of combat: bring it back as soon as you target an enemy or Prowl, before the fight starts."])
 	b:Check(L["Hide while mounted"], function()
 		return ns.db.hideWhenMounted
 	end, function(value)
@@ -494,7 +504,14 @@ local function MainPage()
 	end, L["When you learn a new rank, every button with an older rank of that spell is switched to it (out of combat). To keep a spell downranked on purpose: /fd ranks keep <spell>."]) -- luacheck: no max line length
 
 	b:Header(L["Profiles"])
-	b:Note(L["Current profile:"] .. " |cffffd100" .. tostring(ns.profileName) .. "|r. " .. L["Switch or create profiles with /fd profile use <name>."])
+	b:Cycle(L["This character uses"], ns.ProfileNames, function()
+		return ns.profileName
+	end, function(value)
+		if value ~= ns.profileName then
+			ns.UseProfile(value)
+		end
+	end, L["Characters on the same profile share every setting. Changes straight away, out of combat."], tostring)
+	b:Button(L["New profile..."], 180, ns.NewProfile, L["Makes a copy of the profile you're using, under a new name, and switches this character to it."])
 	b:Button(L["Share this profile..."], 180, function()
 		ns.ShowShareWindow("export")
 	end, L["Gives you a text string of this profile to paste on another character, another account or for a friend."])
@@ -502,9 +519,8 @@ local function MainPage()
 		ns.ShowShareWindow("import")
 	end, L["Paste a profile string from someone else. It's added as a new profile; yours isn't changed."])
 	b:Button(L["Reset this profile"], 180, function()
-		ns.Confirm(L["Reset every Forever Druid setting in this profile to its default? This reloads your interface."], function()
+		ns.Confirm(L["Reset every Forever Druid setting in this profile to its default?"], function()
 			ns.ResetProfile()
-			ReloadUI()
 		end)
 	end, L["Puts every setting in the current profile back to its default. Asks first."])
 
@@ -553,11 +569,14 @@ local MODULE_PAGES = {
 	end,
 	alerts = function(s)
 		s:Check(L["Clearcasting and Nature's Grace"], ModuleGetter("alerts", "procs"), ModuleSetter("alerts", "procs"),
-			L["A big icon with its timer when the proc triggers. Needs the game to name the buff as it's gained in combat."])
+			L["A big icon with its timer that flashes as the proc triggers."])
 		s:Check(L["Losing aggro in Bear Form"], ModuleGetter("alerts", "threat"), ModuleSetter("alerts", "threat"),
 			L["Warns when your target is attacking, or about to attack, someone else. In groups only unless you tick the next box."])
 		s:Check(L["Also when solo"], ModuleGetter("alerts", "threatSolo"), ModuleSetter("alerts", "threatSolo"))
-		s:Check(L["Play a sound"], ModuleGetter("alerts", "sound"), ModuleSetter("alerts", "sound"))
+		s:Check(L["Growl missed"], ModuleGetter("alerts", "growl"), ModuleSetter("alerts", "growl"),
+			L["Says so when the mob you taunted still isn't on you shortly after."])
+		s:Check(L["Sound with the warnings"], ModuleGetter("alerts", "sound"), ModuleSetter("alerts", "sound"),
+			L["For losing aggro and a missed Growl. Procs are silent: the game doesn't tell addons about them during a fight, it only draws them."])
 		s:Slider(L["Icon size"], 24, 80, 1, ModuleGetter("alerts", "size"), ModuleSetter("alerts", "size"))
 	end,
 	aggroradius = function(s)
@@ -572,7 +591,7 @@ local MODULE_PAGES = {
 		s:Slider(L["Close margin (yards)"], 0, 30, 1, ModuleGetter("aggroradius", "margin"), ModuleSetter("aggroradius", "margin"),
 			L["How far outside the radius a mob turns yellow."])
 		s:Check(L["Show my threat once a mob is fighting"], ModuleGetter("aggroradius", "threat"), ModuleSetter("aggroradius", "threat"),
-			L["In the dot's place: your threat percentage, coloured for your form. In Bear Form green means it's safely on you and red that someone else has it; in any other form green means it's not on you and red that it is. Hidden when Forever doesn't share threat."]) -- luacheck: no max line length
+			L["In the dot's place: a colour for your threat, read by your form. In Bear Form green means it's safely on you and red that someone else has it; in any other form green means it's not on you and red that it is. Hidden when Forever doesn't share threat."]) -- luacheck: no max line length
 		s:Check(L["Also when solo"], ModuleGetter("aggroradius", "threatSolo"), ModuleSetter("aggroradius", "threatSolo"),
 			L["Off by default: alone, every mob you fight is on you."])
 		s:Note(L["While you Prowl, mobs only notice you much closer than this, so the markers fade and the sound stays quiet. They still show the normal radius, and pulls while stealthed aren't learned from."]) -- luacheck: no max line length
@@ -651,7 +670,6 @@ local MODULE_PAGES = {
 		s:Note(L["Add your own: /fd cd add <role|all> <spell name>"])
 	end,
 	buffs = function(s)
-		s:Note(L["Forever hides buffs from addons during combat. Buffs that were up when the fight started stay, dimmed, until they'd have run out."])
 		s:Slider(L["Icon size"], 16, 64, 1, ModuleGetter("buffs", "size"), ModuleSetter("buffs", "size"))
 	end,
 	targetauras = function(s)
@@ -665,7 +683,7 @@ local MODULE_PAGES = {
 			ns.db.modules.targetauras.bleedThreshold = math.floor(value + 0.5) / 100
 		end, L["Rip and a full Rake finish more than a single Moonfire tick. Start at 20% and adjust to what you see."])
 		s:Check(L["Show missing debuffs"], ModuleGetter("targetauras", "warnMissing"), ModuleSetter("targetauras", "warnMissing"),
-			L["In combat, a dimmed red-framed icon for Faerie Fire, Demoralizing Roar (Bear), or Moonfire and Insect Swarm (Balance) when they're not on your enemy target. Only shown when the game lets addons name the target's debuffs. Targets immune to a debuff will keep showing it."]) -- luacheck: no max line length
+			L["In combat, a dimmed red-framed icon for Faerie Fire, Demoralizing Roar (Bear), or Moonfire and Insect Swarm (Balance) when they're not on your enemy target. Once one lands, its timer takes the icon's place. Targets immune to a debuff will keep showing it."]) -- luacheck: no max line length
 	end,
 	reminders = function(s)
 		s:Check(L["Click a reminder to cast it"], ModuleGetter("reminders", "clickToCast"), ModuleSetter("reminders", "clickToCast"))
@@ -673,6 +691,8 @@ local MODULE_PAGES = {
 		s:Check(L["Omen of Clarity (only where it's a castable buff)"], ModuleGetter("reminders", "omenOfClarity"), ModuleSetter("reminders", "omenOfClarity"))
 		s:Check(L["Thorns (always)"], ModuleGetter("reminders", "thorns"), ModuleSetter("reminders", "thorns"))
 		s:Check(L["Thorns in Bear Form"], ModuleGetter("reminders", "thornsInBear"), ModuleSetter("reminders", "thornsInBear"))
+		s:Slider(L["Warn before a buff runs out (minutes)"], 0, 10, 1, ModuleGetter("reminders", "expiring"), ModuleSetter("reminders", "expiring"),
+			L["Also reminds you while one of these buffs is about to run out, with the minutes left. 0 waits until it's gone."])
 		s:Check(L["Party members missing Mark of the Wild, and Thorns on the tank"], ModuleGetter("reminders", "partyBuffs"),
 			ModuleSetter("reminders", "partyBuffs"),
 			L["In a party, out of combat: an icon for each member in sight without Mark of the Wild, and for a tank without Thorns. Click it to cast on them."])
@@ -719,6 +739,21 @@ local function ModulePage(key)
 	if MODULE_PAGES[key] then
 		MODULE_PAGES[key](b)
 	end
+	b:Space(10)
+	if key ~= "aggroradius" then -- the aggro radius lives on nameplates
+		b:Button(L["Move it..."], 180, function()
+			if not ns.db.modules[key].enabled then
+				ns.SetModuleEnabled(key, true)
+			end
+			ns.StartMoving()
+		end, L["Closes this window and unlocks the HUD so you can drag it. Turns this part on if it's off."])
+	end
+	b:Button(L["Reset this page"], 180, function()
+		ns.Confirm(L["Put every setting on this page back to its default?"], function()
+			ns.ResetModule(key)
+			b:Refresh()
+		end)
+	end, L["Only this part. Where you moved it stays. Asks first."])
 	Finish(b)
 	return panel
 end

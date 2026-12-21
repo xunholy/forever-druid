@@ -570,6 +570,7 @@ end)
 -- Learning a form can renumber your stance bar; the form-numbered macros follow it.
 ns.On("UPDATE_SHAPESHIFT_FORMS", Queue)
 ns.Listen("FD_LOGIN", Queue)
+ns.Listen("FD_PROFILE_CHANGED", Queue)
 ns.On("PLAYER_REGEN_ENABLED", function()
 	if pending then
 		ns.Debounce("macros", 0.5, M.Sync)

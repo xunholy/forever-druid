@@ -23,14 +23,16 @@ Updates that only change existing files are fine with `/reload`.
 | Combo points | The game draws these, on your target's portrait. Forever Druid has no pips of its own. |
 | Mana bar | Only in Cat and Bear Form unless "Show in every form" is on. |
 | Shift pips / Powershift | Cat and Bear Form only. The cue also needs the Furor talent and only shows in combat. |
-| Buffs & procs | Buffs gained mid-fight appear when the fight ends (Forever hides buffs from addons in combat). |
+| Buffs & procs | Shows only the druid buffs it tracks, while they're up. Hidden if you leave buffs to the Cooldown Manager. |
 | HoT tracker | Only in a group, and optionally only when your role is healer. |
 
 ## Proc alerts, aggro warnings or missing debuffs never appear
 
-These need information Forever may hide in combat, and they stay silent rather than guess. Take a
-probe snapshot after a fight (`/fd probe`, then `/reload`) and share it: it records how often
-each check got a readable answer.
+- **Clearcasting, Nature's Grace, missing debuffs and "Let it bleed"** are drawn by the game's own aura
+  frames. Missing debuffs show only in a fight, for spells you know that suit your form or role. If
+  none of them ever appear, that's a bug: [report it](#reporting-a-bug) with any Lua error you saw.
+- **Losing aggro** is for Bear Form in a group unless you tick "Also when solo".
+- **Growl missed** stays quiet if another enemy was under your mouse, or you changed target.
 
 ## Macros aren't being created
 

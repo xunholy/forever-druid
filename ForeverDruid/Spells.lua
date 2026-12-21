@@ -33,7 +33,7 @@ local SPELLS = {
 	tigersFury = { "Tiger's Fury", 5217 },
 	shiftingPower = { "Shifting Power", 1322605 },
 	feralCharge = { "Feral Charge", 1238122, 16979 }, -- 1238122 probe: Forever's, Cat (leap) and Bear (charge)
-	lacerate = { "Lacerate", 1328616, 1328617 }, -- probe (Forever)
+	lacerate = { "Lacerate", 1235827, 1328616, 1328617 }, -- probe (Forever); 1235827 is what a level 60 knows
 	pounce = { "Pounce", 9005 }, -- probe
 	shred = { "Shred", 6800, 5221 }, -- 6800 probe
 	faerieFireFeral = { "Faerie Fire (Feral)", 16857 },
@@ -74,10 +74,11 @@ local SPELLS = {
 	demoralizingRoar = { "Demoralizing Roar", 99 },
 	moonfire = { "Moonfire", 8921 },
 	wrath = { "Wrath", 5179 },
+	demoralizingShout = { "Demoralizing Shout", 1160 }, -- the warrior's; does the same job
 	insectSwarm = { "Insect Swarm", 5570 },
 	sootheAnimal = { "Soothe Animal", 2908, 8955, 9901 }, -- 2908 probe
 	rake = { "Rake", 1822 },
-	furor = { "Furor", 17061 }, -- passive talent: energy or rage when you shift
+	furor = { "Furor", 17056, 17058, 17059, 17060, 17061 }, -- passive talent: energy or rage when you shift; see ns.HasTalent
 	removeCurse = { "Remove Curse", 2782 },
 	abolishPoison = { "Abolish Poison", 2893 },
 	curePoison = { "Cure Poison", 8946 },
@@ -104,7 +105,7 @@ ns.REAGENTS = {
 }
 
 local known = {} -- lower-case spell name -> spellID from the spellbook
-local passive = {} -- lower-case spell name -> true for passive spellbook entries (talents like Furor)
+local passive = {} -- lower-case spell name -> true for passive spellbook entries
 local nameCache = {}
 
 local function GetSpellNameSafe(spellID)
@@ -257,8 +258,14 @@ ns.On("PLAYER_LEVEL_UP", QueueScan)
 -- Player aura lookup that never compares secret values.
 ---------------------------------------------------------------------------
 
+-- True while the game keeps auras from addons: in combat, and in some instances and PvP throughout.
+function ns.AurasHidden()
+	return ns.SecretPredicate("ShouldAurasBeSecret") == true
+end
+
 -- Returns the AuraData table for a player aura, or nil. `restricted` is true when the client
--- refused to answer (secret in combat), so callers can tell "absent" from "unknown".
+-- wouldn't answer, so callers can tell "absent" from "unknown". A hidden aura looks exactly like
+-- one that isn't there (the lookup returns nothing), hence the AurasHidden check.
 -- spellIDs may contain nils (e.g. an unknown rank); every slot up to maxn is tried.
 function ns.FindPlayerAura(spellIDs, name)
 	local restricted = false
@@ -287,5 +294,5 @@ function ns.FindPlayerAura(spellIDs, name)
 			return aura, false
 		end
 	end
-	return nil, restricted
+	return nil, restricted or ns.AurasHidden()
 end

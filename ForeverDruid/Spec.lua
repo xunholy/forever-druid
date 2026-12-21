@@ -169,6 +169,51 @@ function ns.UnspentTalentPoints()
 	return nil
 end
 
+-- Names (lower case) of the talents you have points in, from the tree itself: Forever leaves most
+-- passive talents out of the spellbook. nil when the client won't say.
+local talents
+local function ReadTalents()
+	local configID = ActiveConfigID()
+	local config = configID and C_Traits.GetConfigInfo(configID)
+	if not config then
+		return nil
+	end
+	local found = {}
+	for _, treeID in ipairs(config.treeIDs or {}) do
+		for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
+			local node = C_Traits.GetNodeInfo(configID, nodeID)
+			local active = node and node.activeEntry
+			if active and (ns.Readable(node.activeRank) or 0) > 0 then
+				local entry = C_Traits.GetEntryInfo(configID, active.entryID)
+				local definition = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
+				local name = definition and definition.spellID and ns.GetSpellNameSafe(definition.spellID)
+				if name then
+					found[strlower(name)] = true
+				end
+			end
+		end
+	end
+	return found
+end
+
+-- Whether you have a point in a talent (a catalogue key).
+function ns.HasTalent(key)
+	if not talents then
+		local ok, found = pcall(ReadTalents)
+		talents = ok and found or nil
+	end
+	local name = ns.SpellName(key)
+	return (talents ~= nil and name ~= nil and talents[strlower(name)] == true) or ns.IsKnown(key)
+end
+
+local function ForgetTalents()
+	talents = nil
+end
+ns.On("TRAIT_CONFIG_UPDATED", ForgetTalents)
+ns.On("PLAYER_TALENT_UPDATE", ForgetTalents)
+ns.On("ACTIVE_PLAYER_SPECIALIZATION_CHANGED", ForgetTalents)
+ns.Listen("FD_SPELLS_CHANGED", ForgetTalents) -- also covers names that weren't loaded yet at login
+
 -- The role you picked for caster form ("auto" = from your talents). Cat and Bear Form always
 -- decide the role themselves.
 ns.CASTER_ROLES = { "auto", "healer", "balance", "feral" }

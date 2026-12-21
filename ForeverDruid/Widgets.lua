@@ -50,15 +50,21 @@ function ns.RestyleAll()
 	for frame in pairs(styled) do
 		ns.StyleIcon(frame)
 	end
+	ns.RestyleAuraRows() -- the game's buttons have their own rules (Auras.lua)
 end
 
 -- Adds the black frame behind an existing icon frame (used directly by the secure reminder
--- buttons, which can't come from CreateIcon because of their template).
-function ns.AddIconBorder(frame, color)
+-- buttons, which can't come from CreateIcon because of their template). `parts`: the table to note
+-- the border in when the frame isn't ours to write to or restyle at any time (aura buttons).
+function ns.AddIconBorder(frame, color, parts)
 	local border = frame:CreateTexture(nil, "BACKGROUND")
 	border:SetPoint("TOPLEFT", -1, 1)
 	border:SetPoint("BOTTOMRIGHT", 1, -1)
 	border:SetColorTexture(unpack(color or { 0, 0, 0, 0.8 }))
+	if parts then
+		parts.border = border
+		return border
+	end
 	frame.border = border
 	styled[frame] = true
 	return border
@@ -183,33 +189,39 @@ end
 -- "Ready" pulse
 ---------------------------------------------------------------------------
 
+-- Builds the flash for a frame of the given size. Returns the animation group and its glow texture.
+function ns.BuildPulse(frame, size)
+	local glow = frame:CreateTexture(nil, "OVERLAY", nil, 7)
+	glow:SetPoint("CENTER")
+	glow:SetSize(size * 1.8, size * 1.8)
+	glow:SetTexture("Interface\\Cooldown\\star4")
+	glow:SetBlendMode("ADD")
+	glow:SetAlpha(0)
+	local pulse = frame:CreateAnimationGroup()
+	local grow = pulse:CreateAnimation("Scale")
+	grow:SetScaleFrom(0.4, 0.4)
+	grow:SetScaleTo(1.2, 1.2)
+	grow:SetDuration(0.35)
+	grow:SetTarget(glow)
+	local fadeIn = pulse:CreateAnimation("Alpha")
+	fadeIn:SetFromAlpha(0)
+	fadeIn:SetToAlpha(1)
+	fadeIn:SetDuration(0.12)
+	fadeIn:SetTarget(glow)
+	local fadeOut = pulse:CreateAnimation("Alpha")
+	fadeOut:SetFromAlpha(1)
+	fadeOut:SetToAlpha(0)
+	fadeOut:SetStartDelay(0.15)
+	fadeOut:SetDuration(0.35)
+	fadeOut:SetTarget(glow)
+	return pulse, glow
+end
+
 function ns.Pulse(frame)
 	local pulse = Part(frame, "fdPulse")
 	if not pulse then
-		local glow = frame:CreateTexture(nil, "OVERLAY", nil, 7)
-		glow:SetPoint("CENTER")
-		glow:SetSize(frame:GetWidth() * 1.8, frame:GetHeight() * 1.8)
-		glow:SetTexture("Interface\\Cooldown\\star4")
-		glow:SetBlendMode("ADD")
-		glow:SetAlpha(0)
-		pulse = frame:CreateAnimationGroup()
-		local grow = pulse:CreateAnimation("Scale")
-		grow:SetScaleFrom(0.4, 0.4)
-		grow:SetScaleTo(1.2, 1.2)
-		grow:SetDuration(0.35)
-		grow:SetTarget(glow)
-		local fadeIn = pulse:CreateAnimation("Alpha")
-		fadeIn:SetFromAlpha(0)
-		fadeIn:SetToAlpha(1)
-		fadeIn:SetDuration(0.12)
-		fadeIn:SetTarget(glow)
-		local fadeOut = pulse:CreateAnimation("Alpha")
-		fadeOut:SetFromAlpha(1)
-		fadeOut:SetToAlpha(0)
-		fadeOut:SetStartDelay(0.15)
-		fadeOut:SetDuration(0.35)
-		fadeOut:SetTarget(glow)
-		frame.fdPulse, frame.fdGlow = pulse, glow
+		pulse, frame.fdGlow = ns.BuildPulse(frame, frame:GetWidth())
+		frame.fdPulse = pulse
 	end
 	frame.fdGlow:SetSize(frame:GetWidth() * 1.8, frame:GetHeight() * 1.8)
 	pulse:Stop()
@@ -234,4 +246,26 @@ function ns.SampleAura(spellID, duration, remaining, stacks)
 		expirationTime = GetTime() + remaining,
 		applications = stacks or 0,
 	}
+end
+
+-- Draws a centred row of sample auras on `parent`, reusing `icons`, and hides the ones left over.
+function ns.DrawSamples(icons, parent, list, size, spacing, borderColor)
+	local width = #list * size + math.max(#list - 1, 0) * spacing
+	for i, aura in ipairs(list) do
+		local frame = icons[i]
+		if not frame then
+			frame = ns.CreateIcon(parent, size, { reverse = true, count = true, borderColor = borderColor })
+			icons[i] = frame
+		end
+		frame:SetSize(size, size)
+		frame:ClearAllPoints()
+		frame:SetPoint("LEFT", parent, "CENTER", (i - 1) * (size + spacing) - width / 2, 0)
+		frame.icon:SetTexture(aura.icon)
+		frame.cooldown:SetCooldownFromExpirationTime(aura.expirationTime, aura.duration)
+		frame.count:SetText(aura.applications > 1 and aura.applications or "")
+		frame:Show()
+	end
+	for i = #list + 1, #icons do
+		icons[i]:Hide()
+	end
 end

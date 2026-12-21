@@ -256,6 +256,7 @@ ns.defaults = {
 	grid = false, -- alignment grid while unlocked
 	scale = 1.0,
 	fadeOutOfCombat = 1.0, -- alpha of the combat HUD when out of combat
+	wakeOnTarget = true, -- fully visible with an enemy targeted or while prowling, before the fight starts
 	hideWhenMounted = true,
 	editMode = false, -- unlock the HUD while the game's Edit Mode is open
 	useCooldownManager = false, -- hide our cooldown and buff rows while the game's Cooldown Manager is on
@@ -292,6 +293,7 @@ ns.defaults = {
 		reminders = {
 			enabled = true, scale = 1, size = 30, clickToCast = true,
 			markOfTheWild = true, thorns = false, thornsInBear = true, omenOfClarity = true, partyBuffs = false,
+			expiring = 2, -- minutes left at which a buff counts as missing; 0 = only once it's gone
 			reagents = true, reagentThreshold = 2, attuned = true, trainer = true, formQuests = true, talents = true,
 		},
 	},
@@ -351,8 +353,29 @@ local function DeepCopy(value)
 	return out
 end
 
-local function CharacterKey()
-	return (UnitName("player") or "?") .. " - " .. (GetRealmName() or "?")
+-- "Name - Realm". Blizzard has said Forever's realm name APIs will return "" (1.60.1 live update 2,
+-- "coming soon"), which would rekey every character and drop its profile choice, so a blank realm
+-- falls back to the one key already saved for this name.
+local function CharacterKey(chars)
+	local name = ns.SafeReadable(UnitName, "player") or "?"
+	local realm = ns.SafeReadable(GetRealmName)
+	if type(realm) == "string" and realm ~= "" then
+		return name .. " - " .. realm
+	end
+	local blank = name .. " - " .. (realm == nil and "?" or "")
+	if chars[blank] then
+		return blank
+	end
+	local prefix, found = name .. " - ", nil
+	for key in pairs(chars) do
+		if type(key) == "string" and #key > #prefix and key:sub(1, #prefix) == prefix then
+			if found then
+				return blank -- the same name on two realms: can't tell them apart
+			end
+			found = key
+		end
+	end
+	return found or blank
 end
 
 function ns.ModuleConfig(key)
@@ -368,38 +391,55 @@ function ns.ProfileNames()
 	return names
 end
 
--- Profile changes take effect after a UI reload (every module re-reads its settings at login).
-function ns.UseProfile(name)
-	if not ns.global.profiles[name] then
-		ns.global.profiles[name] = CopyDefaults({}, ns.defaults)
-	end
-	ns.global.chars[ns.charKey] = name
-end
-
--- Point ns.db at the stored profile again so edits made before the reload aren't lost.
+-- Point ns.db at the stored profile and bring everything on screen in line with it.
 local function RebindProfile()
 	ns.db = CopyDefaults(PruneRetired(ns.global.profiles[ns.profileName]), ns.defaults)
+	ns.db.unlocked = false
+	ns.ApplyProfile()
+end
+
+-- Changing profile re-places frames that hold secure buttons, so it has to wait for a fight to end.
+local function RefuseInCombat()
+	if InCombatLockdown() then
+		ns.Print(L["profiles can't be changed during combat"])
+		return true
+	end
+	return false
+end
+
+-- Switches this character to a profile, making it if it doesn't exist (as a copy of `from`, or with
+-- the defaults). Takes effect at once. Returns false in combat.
+function ns.UseProfile(name, from)
+	if RefuseInCombat() then
+		return false
+	end
+	if not ns.global.profiles[name] then
+		ns.global.profiles[name] = from and DeepCopy(ns.global.profiles[from]) or {}
+	end
+	ns.SetUnlocked(false)
+	ns.global.chars[ns.charKey] = name
+	ns.profileName = name
+	RebindProfile()
+	return true
 end
 
 function ns.CopyProfileFrom(name)
 	local source = ns.global.profiles[name]
-	if not source or name == ns.profileName then
+	if not source or name == ns.profileName or RefuseInCombat() then
 		return false
 	end
 	ns.global.profiles[ns.profileName] = DeepCopy(source)
 	RebindProfile()
-	if ns.UpdateRole then
-		ns.UpdateRole()
-	end
 	return true
 end
 
 function ns.ResetProfile()
-	ns.global.profiles[ns.profileName] = CopyDefaults({}, ns.defaults)
-	RebindProfile()
-	if ns.UpdateRole then
-		ns.UpdateRole()
+	if RefuseInCombat() then
+		return false
 	end
+	ns.global.profiles[ns.profileName] = {}
+	RebindProfile()
+	return true
 end
 
 function ns.DeleteProfile(name)
@@ -421,7 +461,7 @@ local function InitDatabase()
 	global.profiles = global.profiles or {}
 	global.chars = global.chars or {}
 
-	ns.charKey = CharacterKey()
+	ns.charKey = CharacterKey(global.chars)
 	local profileName = global.chars[ns.charKey] or "Default"
 	if not global.profiles[profileName] then
 		-- v0.1.0 kept settings per character; carry them over into the first profile created.
@@ -454,6 +494,47 @@ local function SafeBool(fn, ...)
 	return value and true or false
 end
 
+-- About to fight: an enemy targeted, or prowling.
+local function Alert()
+	if not ns.db.wakeOnTarget then
+		return false
+	end
+	return SafeBool(IsStealthed) or (SafeBool(UnitExists, "target") and SafeBool(UnitCanAttack, "player", "target")
+		and not SafeBool(UnitIsDead, "target"))
+end
+
+-- The HUD appears at once when it's needed and eases out when it isn't.
+local FADE_SECONDS = 0.5
+local fader = CreateFrame("Frame")
+local hudAlpha, fadeTarget = 1, 1
+
+local function SetHudAlpha(alpha)
+	hudAlpha = alpha
+	for _, anchor in pairs(ns.anchors) do
+		if anchor.fdFade then
+			anchor:SetAlpha(alpha)
+		end
+	end
+end
+
+local function FadeStep(_, elapsed)
+	SetHudAlpha(math.max(fadeTarget, hudAlpha - elapsed / FADE_SECONDS))
+	if hudAlpha <= fadeTarget then
+		fader:SetScript("OnUpdate", nil)
+	end
+end
+
+function ns.FadeTo(alpha)
+	fadeTarget = alpha
+	if alpha >= hudAlpha then
+		fader:SetScript("OnUpdate", nil)
+		SetHudAlpha(alpha) -- also when nothing changed: a part switched on just now needs it
+	else
+		SetHudAlpha(hudAlpha)
+		fader:SetScript("OnUpdate", FadeStep)
+	end
+end
+
 function ns.UpdateVisibility()
 	if not ns.db then
 		return
@@ -471,12 +552,7 @@ function ns.UpdateVisibility()
 	root:SetShown(not hidden)
 	root:SetScale(ns.db.scale or 1)
 
-	local alpha = (ns.InCombat() or ns.db.unlocked) and 1 or (ns.db.fadeOutOfCombat or 1)
-	for _, anchor in pairs(ns.anchors) do
-		if anchor.fdFade then
-			anchor:SetAlpha(alpha)
-		end
-	end
+	ns.FadeTo((ns.InCombat() or ns.db.unlocked or Alert()) and 1 or (ns.db.fadeOutOfCombat or 1))
 end
 
 local function QueueVisibility()
@@ -485,12 +561,18 @@ end
 for _, event in ipairs({
 	"PLAYER_ENTERING_WORLD", "PLAYER_MOUNT_DISPLAY_CHANGED", "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST",
 	"UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED",
+	"PLAYER_TARGET_CHANGED", "UPDATE_STEALTH",
 }) do
 	ns.On(event, QueueVisibility)
 end
 -- Registered before any module, so the flag is set before their handlers run.
 ns.On("PLAYER_REGEN_DISABLED", function()
 	ns.inCombat = true
+	-- Unlocked shows sample icons, which mustn't stand in for the real ones in a fight. Lockdown
+	-- hasn't started yet, so this still works.
+	if ns.db and ns.db.unlocked and ns.SetUnlocked(false) then
+		ns.Print(L["locked: you're in a fight"])
+	end
 	-- Last moment keyboard capture may change before lockdown: let every key reach the game.
 	for _, anchor in pairs(ns.anchors) do
 		anchor:EnableKeyboard(false)
@@ -997,6 +1079,39 @@ EventRegistry:RegisterCallback("EditMode.Exit", function()
 		end
 	end
 end, ns)
+
+-- Brings everything in line with ns.db after the profile behind it changed. Out of combat only.
+function ns.ApplyProfile()
+	for _, anchor in pairs(ns.anchors) do
+		ns.ApplyAnchorScale(anchor)
+		RestorePosition(anchor)
+		ns.ApplyLockState(anchor)
+	end
+	ns.ApplyLayout()
+	for _, key in ipairs(ns.moduleOrder) do
+		SetRunning(ns.modules[key], ns.db.modules[key].enabled and not ns.HandedOff(key))
+	end
+	ns.UpdateRole()
+	ns.RefreshModules()
+	ns.RestyleAll()
+	ns.UpdateGrid()
+	ns.UpdateVisibility()
+	ns.SetMinimapButtonShown(not ns.db.minimap.hide)
+	ns.Fire("FD_LOCK_CHANGED", ns.db.unlocked)
+	ns.Fire("FD_PROFILE_CHANGED", ns.profileName)
+end
+
+-- One part's settings back to their defaults. Whether it's on, and any cooldowns you added, stay.
+function ns.ResetModule(key)
+	local old = ns.db.modules[key]
+	local fresh = CopyDefaults({}, ns.defaults.modules[key])
+	fresh.enabled, fresh.extra = old.enabled, old.extra or fresh.extra
+	ns.db.modules[key] = fresh
+	ns.ApplyScales()
+	if ns.modules[key].enabled then
+		SafeCall(ns.modules[key], "Refresh")
+	end
+end
 
 function ns.RefreshModules()
 	for _, key in ipairs(ns.moduleOrder) do

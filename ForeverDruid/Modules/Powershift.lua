@@ -58,7 +58,7 @@ local function LowCurve(threshold)
 end
 
 function M.HasFuror()
-	return ns.IsKnown("furor")
+	return ns.HasTalent("furor")
 end
 
 local function Kind()
