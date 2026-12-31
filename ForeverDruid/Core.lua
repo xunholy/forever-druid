@@ -245,6 +245,10 @@ ns.defaults = {
 	style = { icons = "minimal" },
 	-- changesOnly: when comparing with an equipped item, leave out the lines that are the same on both.
 	tooltips = { enabled = true, compare = true, changesOnly = true },
+	gear = {
+		profile = "classic", offset = 3, equalEnchants = false, warnings = true,
+		offspec = "none", details = "SHIFT", secondary = "ALT", raw = false, summary = true, effectiveHealth = true,
+	},
 	preview = true, -- sample icons while unlocked
 	-- enabled[key] = true/false (unset follows the macro's default). place = where FD macros go,
 	-- "account" (the 120 general slots, seen by every character) or "character" (this character's

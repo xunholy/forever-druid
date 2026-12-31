@@ -24,6 +24,9 @@ globals = {
 
 -- WoW API and FrameXML the addon reads.
 read_globals = {
+	"UnitResistance", "GetSpellBonusDamage", "GetSpellBonusHealing", "GetSpellHitModifier", "GetManaRegen",
+	"GetExpertise", "GetCritChance", "GetHitModifier", "GetCombatRatingBonus", "GetDodgeChance",
+	"UnitDefenseSkill", "UnitArmor", "UnitAttackPower", "C_PaperDollInfo", "C_SkillInfo",
 	-- Stat conversions (item tooltips)
 	"GetCombatRatingBonusForCombatRatingValue", "GetCritChanceFromStat", "GetDodgeChanceFromAttribute",
 	"GetSpellCritChanceFromStat", "MANA_PER_INTELLECT", "UnitHPPerStamina", "UnitStat",

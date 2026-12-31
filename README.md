@@ -67,6 +67,9 @@ nothing.
   visits and unspent talent points. Optionally for party members missing a buff.
 - **Tooltips.** Item stats turned into what they do for you in each form, compared with what
   you're wearing.
+- **[Gear Advisor](docs/gear-advisor.md) (optional).** Try `/fd gear bear` to see if a drop
+  would cost you crit immunity, how much Hit you could use and what happens to your physical
+  effective health. Compare your Cat or healing gear too.
 - **Macros, if you want them.** 47 druid macros kept up to date as you learn spells. Every one is
   off until you tick it.
 
@@ -87,6 +90,7 @@ itself up for that.
 | Click the cat icon on the minimap | Open the settings, or move the HUD |
 | Right-click it | Unlock the HUD and drag things, or lock it again |
 | Shift-click it, or type `/fd config` | Go straight to the settings |
+| Type `/fd gear` | Check stats and thresholds, save a set, scan bags or copy gear to WoWSims |
 | Type `/fd` | List the commands |
 
 Turn off other druid mana bars, which Forever Druid replaces. Rotation helpers such

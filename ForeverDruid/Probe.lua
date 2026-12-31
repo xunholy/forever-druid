@@ -340,6 +340,22 @@ function ns.TakeSnapshot(tag)
 		layout = ns.db and { stack = ns.db.layout.stack, detached = Copy(ns.db.layout.detached), style = ns.db.style.icons },
 	}
 	if not snapshot.inCombat then
+		-- Report stat keys by slot, never item links or unavailable stat values.
+		snapshot.gearKeys = {}
+		for _, slot in ipairs(ns.gear.slots) do
+			local link = ns.SafeReadable(GetInventoryItemLink, "player", slot)
+			local stats = link and ns.SafeReadable(C_Item.GetItemStats, link)
+			if type(stats) == "table" then
+				local keys = {}
+				for key in pairs(stats) do
+					if not ns.IsSecret(key) and type(key) == "string" then
+						keys[#keys + 1] = key
+					end
+				end
+				table.sort(keys)
+				snapshot.gearKeys[slot] = keys
+			end
+		end
 		snapshot.spellbook = ns.KnownSpellList()
 		snapshot.passiveSpells = ns.PassiveSpellList()
 	end

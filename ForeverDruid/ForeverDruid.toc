@@ -44,6 +44,10 @@ MacroList.lua
 Macros.lua
 Ranks.lua
 Leveling.lua
+GearItems.lua
+GearModel.lua
+GearAdvisor.lua
+GearPanel.lua
 Tooltip.lua
 Commands.lua
 Options.lua

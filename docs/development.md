@@ -95,7 +95,11 @@ The `.toc` load order is the dependency order:
 | `Macros.lua` | Creating, updating and deleting them, and the FD Reshift button |
 | `Ranks.lua` | Highest-rank action bar upgrades |
 | `Leveling.lua` | Reagent restock, trainer and class-quest reminders |
-| `Tooltip.lua` | Druid values on item tooltips |
+| `GearItems.lua` | Item stat keys, conversions, link cache and slot replacements |
+| `GearModel.lua` | Out-of-combat character snapshot, caps and estimated changes |
+| `GearAdvisor.lua` | Profiles, comparisons, restrictions and advice lines |
+| `GearPanel.lua` | Gear commands, dashboard, bag scan, custom weights and export |
+| `Tooltip.lua` | Original all-form comparison and shared tooltip entry point |
 | `Commands.lua` | Slash commands (`/fd ...`) and key bindings |
 | `Options.lua` | The settings pages |
 | `MinimapButton.lua` | Minimap button and its menu, and the menu of an unlocked piece |
@@ -169,6 +173,12 @@ expectation.
 When you add a feature, add a scenario, and include the case where the client hides what the
 feature needs. If the stub lacks an API, add it to the stub modelled on the API docs. Never make
 the stub more permissive than the client.
+
+The [Gear Advisor guide](gear-advisor.md) lists assumptions and live checks. Its suite uses
+synthetic rates, including a deliberately simple armor curve, to catch hard-coded conversions.
+A test that changes the stats behind an existing item link should fire `GET_ITEM_INFO_RECEIVED`.
+The development probe records the keys returned by `GetItemStats` for each equipped slot in
+`gearKeys` outside combat. Check a real item there before extending the mapping.
 
 ## Probe-driven changes
 

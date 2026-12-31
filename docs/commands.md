@@ -68,6 +68,22 @@ Part names for `/fd toggle`: `manabar`, `powerbar`, `fsr` (five-second rule),
 | `/fd profile export` | A text string of your profile, to share |
 | `/fd profile import` | Paste a profile string; it's added as a new profile |
 
+## Gear Advisor
+
+Open the [comparison guide](gear-advisor.md) for the role list, formulas and weight units.
+
+| Command | What it does |
+|---|---|
+| `/fd gear` | Open or refresh the current snapshot without changing the tooltip |
+| `/fd gear help` | List comparison roles and commands |
+| `/fd gear bear` | Set a role and open the panel. Substitute another role, `auto` or `classic` |
+| `/fd gear save [role]` | Replace this character's saved snapshot for a role |
+| `/fd gear delete <role>` | Remove a saved snapshot |
+| `/fd gear scan` | List clear upgrades in the backpack and four bags |
+| `/fd gear export` | Open a copy box for a WoWSims gear import |
+| `/fd gear weights hp=1 armor=0.2` | Set personal weights for the current role and gear. Remove with `/fd gear weights clear` |
+| `/fd gear effect 12345 armor 1000 20` | Annotate item 12345 with 1,000 armor at 20% uptime. Remove with `/fd gear effect 12345 clear` |
+
 ## Diagnostics
 
 | Command | Does |

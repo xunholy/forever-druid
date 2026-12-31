@@ -3,6 +3,11 @@
 ## Unreleased
 
 **New**
+
+- Optional Gear Advisor. Use `/fd gear bear` to compare drops for tanking. See thresholds,
+  survival and threat together, save a second set or check your bags for upgrades. Other roles
+  include Cat, Bear / Cat, Restoration and Balance. Use `/fd gear classic` to switch back.
+  Two-handed weapons now compare against both hands in the original tooltip too.
 - Kill marker (off by default; its own settings page): marks on your target's health bar how much
   damage your bleeds and DoTs still have to deal, with a skull on the portrait once that's enough
   to kill it. It learns the real size of your ticks as you fight. `/fd kill` shows what it knows.

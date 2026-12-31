@@ -843,6 +843,7 @@ do
 	check(ring:find("vs Old Band: upgrade | Cat attack power +12 (+6) | Bear attack power +12 (+6) | vs Plain Seal: downgrade | Health +50 (-40)", 1, true), -- luacheck: no max line length
 		"a ring is compared with both rings, named, each with a verdict and only the lines that change (" .. ring .. ")")
 	W.itemStats[loop] = { ITEM_MOD_STAMINA_SHORT = 9, ITEM_MOD_STRENGTH_SHORT = 6 }
+	W.Fire("GET_ITEM_INFO_RECEIVED") -- new stats on the same link
 	check(Text(loop):find("vs Plain Seal: the same for a druid", 1, true), "identical for a druid: says so, no lines")
 	ns.db.tooltips.changesOnly = false
 	check(Text(loop):find("vs Plain Seal: the same for a druid | Cat attack power +12 | Bear attack power +12 | Health +90", 1, true),
