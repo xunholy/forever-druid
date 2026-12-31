@@ -93,7 +93,8 @@ check(not G.ImportWeights(s, "bear", "hp=1 hp=2") and not G.ImportWeights(s, "be
 W.Slash("gear weights clear")
 W.bags[0] = { gain, gain, old, new }
 local choices = G.Scan(G.Snapshot(), "bear")
-check(#choices == 1 and choices[1]:find(gain, 1, true), "bag scan deduplicates, skips equipped and mixed items")
+check(#choices == 2 and choices[1]:find(new, 1, true) and choices[2]:find(gain, 1, true),
+	"bag scan deduplicates, skips equipped and ranks favorable trade-offs")
 W.Slash("gear scan")
 W.Slash("gear export")
 check(G.Export(s):find('"items":[{"id":1}', 1, true) and not G.Export(s):find("Item ", 1, true), "gear export contains IDs without character or item names")

@@ -35,7 +35,8 @@ local RAW = {
 	sta = { "ITEM_MOD_STAMINA_SHORT" },
 	int = { "ITEM_MOD_INTELLECT_SHORT" },
 	spi = { "ITEM_MOD_SPIRIT_SHORT" },
-	ap = { "ITEM_MOD_ATTACK_POWER_SHORT", "ITEM_MOD_FERAL_ATTACK_POWER_SHORT", "ITEM_MOD_MELEE_ATTACK_POWER_SHORT" },
+	ap = { "ITEM_MOD_ATTACK_POWER_SHORT", "ITEM_MOD_MELEE_ATTACK_POWER_SHORT" },
+	feral = { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT" },
 	crit = { "ITEM_MOD_CRIT_RATING_SHORT", "ITEM_MOD_CRIT_MELEE_RATING_SHORT" },
 	spellCrit = { "ITEM_MOD_CRIT_RATING_SHORT", "ITEM_MOD_CRIT_SPELL_RATING_SHORT" },
 	hit = { "ITEM_MOD_HIT_RATING_SHORT", "ITEM_MOD_HIT_MELEE_RATING_SHORT" },
@@ -47,6 +48,12 @@ local RAW = {
 	bonusArmor = { "ITEM_MOD_EXTRA_ARMOR_SHORT" },
 	expertise = { "ITEM_MOD_EXPERTISE_RATING_SHORT" },
 	dps = { "ITEM_MOD_DAMAGE_PER_SECOND_SHORT" },
+	penetration = { "ITEM_MOD_ARMOR_PENETRATION_RATING_SHORT" },
+	pierce = { "ITEM_MOD_SPELL_PENETRATION_SHORT" },
+	hp5 = { "ITEM_MOD_HEALTH_REGENERATION_SHORT" },
+	flatArmor = {}, flatDamage = {}, naturePower = {}, arcanePower = {},
+	hitBonus = {}, critBonus = {}, spellCritBonus = {}, hasteBonus = {}, dodgeBonus = {},
+	weaponDamage = {},
 	skill = { "ITEM_MOD_FERAL_COMBAT_SKILL_SHORT" },
 	fire = { "RESISTANCE2_NAME" }, nature = { "RESISTANCE3_NAME" },
 	frost = { "RESISTANCE4_NAME" }, shadow = { "RESISTANCE5_NAME" }, arcane = { "RESISTANCE6_NAME" },
@@ -96,6 +103,38 @@ function G.Add(total, raw, sign)
 	return total
 end
 
+-- Keep the cold catalogue as compact records. Expand only when an item or slot is requested.
+G.catalog, G.bySlot = {}, {}
+function G.ReadCatalog(rows)
+	for id, slot, fields in rows:gmatch("(%d+)|(%d+)|([^\n]+)") do
+		id, slot = tonumber(id), tonumber(slot)
+		G.catalog[id] = { slot = slot, fields = fields }
+		local list = G.bySlot[slot] or {}
+		G.bySlot[slot], list[#list + 1] = list, id
+	end
+end
+
+function G.DecodeStats(text)
+	local result = G.Empty()
+	for key, v in text:gmatch("(%w+)=([%d%.%-]+)") do
+		result[key] = tonumber(v)
+	end
+	return result
+end
+
+function G.Record(id)
+	local row = G.catalog[id]
+	if row and row.fields then
+		local phase, level, hand, set, dps, variant, faction, unique, group, limit, name, source, stats =
+			row.fields:match("^(%d+)|(%d+)|(%d+)|(%d+)|([%d%.]+)|(%d)|(%d)|(%d)|(%d+)|(%d+)|([^|]+)|([^|]*)|(.*)$")
+		row.faction, row.unique, row.group, row.limit = tonumber(faction), unique == "1", tonumber(group), tonumber(limit)
+		row.phase, row.level, row.hand, row.set = tonumber(phase), tonumber(level), tonumber(hand), tonumber(set)
+		row.name, row.source, row.stats, row.variant = name, source, stats, variant == "1"
+		row.dps, row.fields = tonumber(dps), nil
+	end
+	return row
+end
+
 local recognised = {}
 for _, keys in pairs(RAW) do
 	for _, key in ipairs(keys) do
@@ -104,12 +143,14 @@ for _, keys in pairs(RAW) do
 end
 
 local function ItemInfo(link)
-	local name, _, _, _, _, _, _, _, _, _, _, _, _, _, _, set = C_Item.GetItemInfo(link)
+	local name, _, _, _, required, _, _, _, _, _, _, _, _, _, _, set = C_Item.GetItemInfo(link)
 	if ns.Readable(name) and not ns.IsSecret(set) then
-		return set or 0
+		return set or 0, Num(required)
 	end
 end
 
+-- Inventory subclasses for maces, two-handed maces, staves, fists and daggers.
+local druidWeapon = { [4] = true, [5] = true, [10] = true, [13] = true, [15] = true }
 function G.Item(link)
 	if ns.IsSecret(link) or type(link) ~= "string" then
 		return nil
@@ -144,11 +185,41 @@ function G.Item(link)
 		return nil
 	end
 	local item = { id = id, link = link, loc = loc, slot = SLOT_FOR[loc], raw = raw, unknown = unknown }
+	if ns.IsSecret(class) or ns.IsSecret(subclass) then return nil end
 	-- A druid cannot wear mail, plate, shields or a second weapon.
 	local armor = Num(class) == 4 and Num(subclass)
 	item.unwearable = loc == "INVTYPE_SHIELD" or loc == "INVTYPE_WEAPONOFFHAND"
-		or armor == 3 or armor == 4
-	item.set = ns.SafeReadable(ItemInfo, link)
+		or armor == 3 or armor == 4 or (class == 2 and not druidWeapon[subclass])
+	local loaded, set, required = pcall(ItemInfo, link)
+	if loaded then
+		item.set, item.required = set, required
+	end
+	local rec = G.Record(id)
+	if rec then
+		if item.set == 0 then
+			item.set = rec.set
+		end
+		if item.slot == 16 and raw.dps == 0 then
+			raw.dps = rec.dps
+			item.tableDps = rec.dps > 0
+		end
+		-- Some builds return the same green armor both in total armor and separately.
+		if raw.bonusArmor > 0 then
+			local base = G.DecodeStats(rec.stats)
+			if raw.armor == base.armor + raw.bonusArmor and base.bonusArmor == raw.bonusArmor then
+				raw.armor = base.armor
+			end
+		end
+	end
+	item.enchant = tonumber(link:match("item:%d+:(%d+)"))
+	if item.enchant then
+		for _, e in ipairs(G.enchants) do
+			if e[1] == item.enchant then
+				raw.weaponDamage, item.enchantEffects = e[7], e[8]
+				break
+			end
+		end
+	end
 	if item.set then
 		if count >= 256 then
 			ClearItems()
@@ -184,6 +255,7 @@ local function FromRating(rating, amount)
 	end
 	return Num(ns.SafeReadable(GetCombatRatingBonusForCombatRatingValue, CR[rating], amount))
 end
+G.FromRating = FromRating
 
 -- Dodge per point of Agility, from your current dodge-from-Agility and Agility (the client has no
 -- "dodge from N Agility" call). nil when hidden or you have no Agility.
@@ -200,8 +272,12 @@ local function DodgePerAgility()
 	return fromAgi * 100 / effective
 end
 
--- What an item's stats come to: { cat=, bear=, critPct=, ... } plus raw.<stat> for any stat whose
--- conversion was hidden. nil if the item has no readable stats.
+function G.ManaPerInt()
+	local n = Num(MANA_PER_INTELLECT)
+	return n and n > 0 and n or 15
+end
+
+-- Preserve each raw stat when a client conversion is hidden.
 function G.Values(r)
 	if not r then
 		return nil
@@ -222,22 +298,22 @@ function G.Values(r)
 		return total
 	end
 
-	v.cat = 2 * r.str + r.agi + r.ap
-	v.bear = 2 * r.str + r.ap
+	v.cat = 2 * r.str + r.agi + r.ap + r.feral
+	v.bear = 2 * r.str + r.ap + r.feral
 
 	local agiCrit = FromStat(GetCritChanceFromStat, STAT_AGI, r.agi, 100)
 	local critFromRating = FromRating("crit", r.crit)
-	v.critPct = Sum(agiCrit, critFromRating)
-	v.hitPct = FromRating("hit", r.hit)
-	v.hastePct = FromRating("haste", r.haste)
+	v.critPct = Sum(agiCrit, critFromRating, r.critBonus)
+	v.hitPct = Sum(FromRating("hit", r.hit), r.hitBonus)
+	v.hastePct = Sum(FromRating("haste", r.haste), r.hasteBonus)
 
 	local hpPer = Num(ns.SafeReadable(UnitHPPerStamina, "player"))
 	v.health = r.sta == 0 and r.health or (hpPer and r.sta * hpPer + r.health)
 
-	v.armor = r.armor + r.bonusArmor + r.agi * ARMOR_PER_AGILITY
+	v.armor = r.armor + r.bonusArmor + r.flatArmor + r.agi * ARMOR_PER_AGILITY
 	local perAgi = r.agi == 0 and 0 or DodgePerAgility()
 	local dodgeRating = FromRating("dodge", r.dodge)
-	v.dodgePct = Sum(perAgi and r.agi * perAgi, dodgeRating)
+	v.dodgePct = Sum(perAgi and r.agi * perAgi, dodgeRating, r.dodgeBonus)
 	v.defense = FromRating("defense", r.defense)
 	v.expertise = FromRating("expertise", r.expertise)
 	v.dps = r.dps
@@ -245,12 +321,12 @@ function G.Values(r)
 		Need("expertise")
 	end
 
-	local manaPerInt = type(MANA_PER_INTELLECT) == "number" and MANA_PER_INTELLECT > 0 and MANA_PER_INTELLECT or 15
+	local manaPerInt = G.ManaPerInt()
 	v.mana = r.int * manaPerInt + r.mana
 	local intCrit = FromStat(GetSpellCritChanceFromStat, STAT_INT, r.int, 100)
 	local spellCritFromRating = FromRating("spellCrit", r.spellCrit)
-	v.spellCritPct = Sum(intCrit, spellCritFromRating)
-	v.spellHitPct = FromRating("spellHit", r.spellHit)
+	v.spellCritPct = Sum(intCrit, spellCritFromRating, r.spellCritBonus)
+	v.spellHitPct = Sum(FromRating("spellHit", r.spellHit), r.hitBonus)
 
 	v.healing, v.spellDamage, v.mp5, v.spi = r.healing, r.spellDamage, r.mp5, r.spi
 

@@ -1849,6 +1849,7 @@ C_Item = {
 		end
 	end,
 	GetItemUniquenessByID = function(id)
+		if W.limits and W.limits[id] then return false, "Group", 1, W.limits[id] end
 		return W.unique[id] or false
 	end,
 	GetItemSpell = function(link)
@@ -1923,6 +1924,18 @@ function GetHitModifier()
 end
 function GetExpertise()
 	return StatSecret(W.sheet.expertise)
+end
+function GetMeleeHaste()
+	return StatSecret(W.sheet.haste or 0)
+end
+function GetSpellCritChance()
+	return StatSecret(9)
+end
+function GetServerTime()
+	return 1700000000 + math.floor(W.now)
+end
+function GetLootRollItemLink(id)
+	return W.rolls and W.rolls[id]
 end
 function GetCritChance()
 	return StatSecret(W.sheet.crit)

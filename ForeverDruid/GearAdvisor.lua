@@ -58,148 +58,30 @@ local function KeyDown(key)
 	return fn and ns.SafeReadable(fn) == true
 end
 
--- Equal enchants uses the unenchanted stats of BOTH links. Preserve suffixes and bonuses.
-local function Bare(item)
-	local link = item.link:gsub("(item:%d+:)%d+", "%1", 1)
-	if link == item.link then
-		return item
-	end
-	return G.Item(link)
-end
-
-local function UniqueConflict(item, swap, links)
-	local ok, unique, _, limit, group = pcall(C_Item.GetItemUniquenessByID, item.id)
-	if not ok or ns.IsSecret(unique) or ns.IsSecret(group) or ns.IsSecret(limit) then
-		return nil
-	end
-	if unique == nil then
-		return nil
-	end
-	group = group and group > 0 and group or nil
-	if not unique and not group then
-		return false
-	end
-	local count = 0
-	for slot, link in pairs(links) do
-		if slot ~= swap.slot and not (item.loc == "INVTYPE_2HWEAPON" and slot == 17) then
-			local id = ns.SafeReadable(C_Item.GetItemInfoInstant, link)
-			if not id then
-				return nil
-			end
-			local other
-			if group then
-				local good, known, _, _, category = pcall(C_Item.GetItemUniquenessByID, id)
-				if not good or ns.IsSecret(category) or ns.Readable(known) == nil then
-					return nil
-				end
-				other = category
-			end
-			if id == item.id or (group and group == other) then
-				count = count + 1
-			end
-		end
-	end
-	return count >= math.max(1, limit or 1)
-end
-
--- Never compute a projected total with missing gear. User-entered effect averages stay
--- separate from permanent stats: an armor proc cannot establish crit immunity or EH.
-local function Inspect(item, sign, flags, effects)
-	if item.pending or item.unknown then
-		flags.partial = L["Some item stats are unavailable"]
-	end
-	if item.raw.bonusArmor ~= 0 then
-		flags.extra = L["Extra armor counted once, scaling unverified"]
-	end
-	if item.slot == 16 and item.raw.dps == 0 then
-		flags.weapon = L["Weapon DPS unavailable"]
-	end
-	if item.slot == 13 or ns.SafeReadable(C_Item.GetItemSpell, item.link) then
-		flags.proc = L["Check use and proc effects separately"]
-	end
-	local effect = G.Character().effects[item.id]
-	if effect then
-		flags.proc = L["Check use and proc effects separately"]
-		local key = effect.key
-		effects[key] = (effects[key] or 0) + sign * effect.amount * effect.uptime / 100
-	end
-end
-
-local function CheckSet(s, item, swap, flags)
-	local change = {}
-	local function Add(piece, sign)
-		local set = piece.set
-		if set and set > 0 then
-			change[set] = (change[set] or 0) + sign
-		end
-	end
-	Add(item, 1)
-	for _, other in ipairs(swap.old) do
-		Add(other, -1)
-	end
-	for set, delta in pairs(change) do
-		if delta ~= 0 then
-			local n = 0
-			for _, link in pairs(s.links) do
-				local piece = G.Item(link)
-				if not piece or piece.pending then
-					flags.set = L["Check set bonuses"]
-					return
-				end
-				if piece.set == set then
-					n = n + 1
-				end
-			end
-			flags.set = (L["Set %d: %d -> %d pieces. Check bonuses"]):format(set, n, n + delta)
-			if delta < 0 then
-				return
-			end
-		end
-	end
-end
-
-local function CompareItems(s, item, swap)
-	if item.unwearable then
-		return nil, L["Cannot equip as a druid"]
-	end
+local function CompareItems(s, item, swap, profile)
+	if item.unwearable then return nil, L["Cannot equip as a druid"] end
+	if item.required and item.required > s.level then return nil, L["Requires a higher level"] end
 	if swap.missing or swap.needsMain then
 		return nil, swap.needsMain and L["Choose a one-handed weapon first"] or L["Equipped item unavailable"]
 	end
-	local conflict = UniqueConflict(item, swap, s.links)
-	if conflict then
-		return nil, L["Unique item conflict"]
-	end
-	local flags, effects = {}, {}
-	if conflict == nil then
-		flags.unique = L["Check unique restrictions"]
-	end
-	Inspect(item, 1, flags, effects)
-	CheckSet(s, item, swap, flags)
-	local candidate, old = item, swap.raw
-	local equal = ns.db.gear.equalEnchants
-	if equal then
-		candidate, old = Bare(item), G.Empty()
-	end
-	for _, piece in ipairs(swap.old) do
-		Inspect(piece, -1, flags, effects)
-		if equal then
-			local bare = Bare(piece)
-			if not bare then
-				return nil, L["Unenchanted stats unavailable"]
-			end
-			if bare.pending or bare.unknown then
-				flags.partial = L["Some item stats are unavailable"]
-			end
-			G.Add(old, bare.raw, 1)
+	local equipped = { [swap.slot] = item }
+	for slot, link in pairs(s.links) do
+		if slot ~= swap.slot and not (item.loc == "INVTYPE_2HWEAPON" and slot == 17) then
+			equipped[slot] = G.Item(link)
+			if not equipped[slot] then return nil, L["Equipped item unavailable"] end
 		end
 	end
-	if not candidate then
-		return nil, L["Unenchanted stats unavailable"]
+	local legal = G.Legal(equipped)
+	if legal == false then return nil, L["Unique item conflict"] end
+	local candidate, removed = G.Bare(item), {}
+	if not candidate then return nil, L["Unenchanted stats unavailable"] end
+	for i, piece in ipairs(swap.old) do
+		removed[i] = G.Bare(piece)
+		if not removed[i] then return nil, L["Unenchanted stats unavailable"] end
 	end
-	if candidate.pending or candidate.unknown then
-		flags.partial = L["Some item stats are unavailable"]
-	end
-	return { raw = candidate.raw, old = old, flags = flags, effects = effects }
+	local pair = G.Pair(s, { candidate }, removed, profile)
+	if not legal then pair.flags.unique = L["Check unique restrictions"] end
+	return pair
 end
 
 local function Cross(a, b, cap, newCap)
@@ -232,8 +114,7 @@ local function Thresholds(s, d, profile)
 	d.lost, d.gained = lost, gained
 end
 
--- Each group is a partial order. No pretending that an extra point of crit pays
--- for a lost point of avoidance. Mixed outcomes are left to the player.
+-- Test for simple improvements first. For conflicting outcomes, label the role-weighted preference.
 local survival = { "hp", "mitigation", "avoid", "safety" }
 local threat = { "bear", "dps", "crit", "haste", "useHit", "front" }
 local cat = { "cat", "dps", "crit", "haste", "useHit", "rear" }
@@ -269,6 +150,7 @@ local function Direction(d, keys)
 end
 
 local function Verdict(d, profile)
+	if #d.violations > 0 then return "warn", L["Below minimum"] end
 	if #d.lost > 0 then
 		return "warn", L["Threshold lost"]
 	end
@@ -289,7 +171,10 @@ local function Verdict(d, profile)
 			mixed = true
 		end
 	end
-	if mixed or (up > 0 and down > 0) then
+	if mixed or (up > 0 and down > 0) or next(d.effects) or d.weaponDamage ~= 0 or d.penetration ~= 0
+			or d.idol ~= 0 or d.raw.arcanePower ~= 0 or d.raw.naturePower ~= 0 then
+		if d.score > 0.05 then return "prefer", L["Prefer drop / trade-off"] end
+		if d.score < -0.05 then return "keep", L["Keep equipped / trade-off"] end
 		if Direction(d, groups[profile][1]) == "up" then
 			return "mixed", priorities[profile] .. L[" up, trade-off"]
 		end
@@ -305,13 +190,11 @@ local function Verdict(d, profile)
 	return "same", L["Sidegrade"]
 end
 
-function G.Evaluate(s, item, swap, profile)
-	local pair, reason = CompareItems(s, item, swap)
-	if not pair then
-		return nil, reason
-	end
+function G.Assess(s, pair, profile)
+
 	local d = G.Project(s, pair.raw, pair.old, G.OffsetFor(profile))
 	d.flags, d.effects, d.profile = pair.flags, pair.effects, profile
+	d.notes, d.manual, d.idol = pair.notes, pair.manual, pair.idol
 	if G.Tank(profile) and s.form == "bear" and (not d.dr or not d.eh or not s.dodge) then
 		d.flags.sheet = L["Bear defenses unavailable"]
 	end
@@ -320,12 +203,29 @@ function G.Evaluate(s, item, swap, profile)
 	end
 	d.mitigation = d.dr or d.armor
 	d.safety = d.vulnerable and -d.vulnerable
+	if G.Tank(profile) then
+		local e = G.Encounter(profile)
+		if (e.magic > 0 and not s[e.school]) or (e.splash > 0 and not s.shadow) then
+			d.flags.resist = L["Resistance unavailable for this encounter"]
+		end
+	end
+	if (G.Tank(profile) or profile == "cat") and not (s.hit and s.exp and s.ap and s.crit) then
+		d.flags.attack = L["Melee stats unavailable"]
+	end
 	Thresholds(s, d, profile)
+	G.Score(s, d, profile)
 	d.status, d.verdict = Verdict(d, profile)
 	return d
 end
 
+function G.Evaluate(s, item, swap, profile)
+	local pair, reason = CompareItems(s, item, swap, profile)
+	if not pair then return nil, reason end
+	return G.Assess(s, pair, profile)
+end
+
 local colors = {
+	prefer = { 0.5, 1, 0.68 }, keep = { 1, 0.65, 0.4 },
 	up = { 0.3, 1, 0.3 }, down = { 1, 0.4, 0.4 }, warn = { 1, 0.45, 0.15 }, partial = { 1, 0.78, 0.4 },
 	mixed = { 1, 0.82, 0 }, same = { 0.75, 0.75, 0.75 }, info = { 0.55, 0.85, 1 },
 }
@@ -335,6 +235,7 @@ local function Add(out, text, color)
 end
 
 local labels = {
+	weaponDamage = L["Weapon damage"], penetration = L["Armor penetration"],
 	hp = L["Bear health"], armor = L["Bear armor"], defense = L["Defense"], dodge = L["Dodge"],
 	miss = L["Enemy miss"], vulnerable = L["Incoming crit"], avoid = L["Avoidance"], dr = L["Physical reduction"],
 	eh = L["Physical EH"], hit = L["Melee hit"], exp = L["Expertise"], bear = L["Bear AP"], cat = L["Cat AP"],
@@ -396,6 +297,7 @@ local function Advice(out, s, item, swap, profile, full, saved)
 	end
 	local cfg = ns.db.gear
 	Add(out, title .. (cfg.summary and (" - " .. d.verdict) or ""), d.status)
+	if #d.violations > 0 then Add(out, L["Below minimum"] .. " / " .. table.concat(d.violations, ", "), "warn") end
 	if #d.lost > 0 then
 		Add(out, L["Loses "] .. table.concat(d.lost, ", "), "warn")
 	end
@@ -410,6 +312,32 @@ local function Advice(out, s, item, swap, profile, full, saved)
 	end
 	local tank = G.Tank(profile)
 	local melee = tank or profile == "cat"
+	if cfg.scores and not next(d.flags) and not d.missing then
+		local b, a, c = d.beforeModel, d.model, d.components
+		local line = d.ep and L["Personal weights"] or (L["Estimated score %+.2f"]):format(d.score)
+		if a.adjusted then line = line .. L[" / calibrated"] end
+		if tank and a.ttd then
+			line = line .. (L["  /  survival %+.2f%%  /  TPS %+.2f%%"]):format(c.survival, c.threat)
+		elseif profile == "cat" then
+			line = line .. (L["  /  Cat damage %+.2f%%"]):format(c.cat)
+		end
+		Add(out, line, "info")
+		if full and tank and a.dtps then
+			Add(out, (L["DTPS %+.1f / burst margin %+.0f / unhealed %+.2fs"]):format(
+				a.dtps - b.dtps, a.margin - b.margin, a.ttd - b.ttd), "info")
+			Add(out, (L["Mitigation %+.2f%% / avoidance %+.2f pts / magic EH %+.0f"]):format(
+				c.mitigation, c.avoidance, a.magicEH - b.magicEH), "info")
+			if a.tps then
+				Add(out, (L["TPS %+.1f / rage per second %+.2f"]):format(a.tps - b.tps, a.rage - b.rage), "info")
+			end
+		end
+		if full and profile == "hybrid" then Add(out, (L["Cat damage %+.2f%%"]):format(c.cat), "info") end
+	end
+	for _, note in ipairs(d.notes) do Add(out, note, "info") end
+	if melee then
+		Detail(out, d, "weaponDamage", full)
+		Detail(out, d, "penetration", full)
+	end
 	for _, key in ipairs(formLines[profile] or tankLines) do
 		Detail(out, d, key, full)
 	end
@@ -464,9 +392,14 @@ local function Advice(out, s, item, swap, profile, full, saved)
 		end
 	end
 	for key, value in pairs(d.effects) do
-		Add(out, (L["Proc average %s %+.2f (manual)"]):format(key, value), "info")
+		local label = d.manual and L["Proc average %s %+.2f (manual)"] or L["Proc average %s %+.2f (est.)"]
+		Add(out, label:format(key, value), "info")
 	end
 	if not saved then
+		if full and G.Record(item.id) then
+			local rec = G.Record(item.id)
+			if rec.source ~= "" then Add(out, (L["Phase %d / %s"]):format(rec.phase, rec.source), "info") end
+		end
 		local estimate = G.Estimate(s, profile, d)
 		if estimate then
 			Add(out, estimate, "info")
@@ -480,7 +413,7 @@ function G.Lines(item, s, profile)
 	local swaps = G.Swaps(item, s.links)
 	local sets = G.Character().sets
 	if #swaps > 0 then
-		local context = (L["Estimated vs level %d"]):format(s.level + G.OffsetFor(profile))
+		local context = (L["Estimated vs level %d"]):format(s.level + G.OffsetFor(profile)) .. " / " .. G.Encounter(profile).name
 		if G.Tank(profile) and s.form ~= "bear" then
 			context = context .. L[" / shift to Bear for totals"]
 		end
@@ -491,13 +424,23 @@ function G.Lines(item, s, profile)
 			context = context .. L[" / equal enchants"]
 		end
 		Add(out, context, "info")
+		if ns.db.gear.loot then
+			local label, color = G.Loot(s, item, profile)
+			Add(out, label, color)
+		end
 		for _, swap in ipairs(swaps) do
 			Advice(out, s, item, swap, profile, full)
-			local second = cfg.offspec
-			if cfg.summary and second ~= "none" and second ~= profile then
-				local d = G.Evaluate(s, item, swap, second)
+		end
+		local second = cfg.offspec
+		if cfg.summary and second ~= "none" and second ~= profile then
+			local base, hasSet = G.Secondary(s, second)
+			local label = (hasSet and L["Saved "] or "") .. G.names[second]
+			local alternatives = G.Swaps(item, base.links)
+			for _, swap in ipairs(alternatives) do
+				local d = G.Evaluate(base, item, swap, second)
 				if d then
-					Add(out, G.names[second] .. " - " .. d.verdict, d.status)
+					local slot = #alternatives > 1 and " / " .. G.SwapName(swap) or ""
+					Add(out, label .. " - " .. d.verdict .. slot, d.status)
 				end
 			end
 		end

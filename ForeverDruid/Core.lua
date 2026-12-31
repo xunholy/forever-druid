@@ -246,7 +246,7 @@ ns.defaults = {
 	-- changesOnly: when comparing with an equipped item, leave out the lines that are the same on both.
 	tooltips = { enabled = true, compare = true, changesOnly = true },
 	gear = {
-		profile = "classic", offset = 3, equalEnchants = false, warnings = true,
+		profile = "classic", offset = 3, scores = true, loot = false, record = false, equalEnchants = false, warnings = true,
 		offspec = "none", details = "SHIFT", secondary = "ALT", raw = false, summary = true, effectiveHealth = true,
 	},
 	preview = true, -- sample icons while unlocked

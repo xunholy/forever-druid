@@ -46,6 +46,9 @@ end
 local cached
 function G.Invalidate()
 	cached = nil
+	if ns.db and ns.db.gear then
+		ns.Fire("FD_GEAR_DIRTY")
+	end
 end
 
 for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD",
@@ -54,7 +57,15 @@ for _, event in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_
 	"UPDATE_SHAPESHIFT_FORM", "PLAYER_DAMAGE_DONE_MODS" }) do
 	ns.On(event, G.Invalidate)
 end
-for _, event in ipairs({ "UNIT_STATS", "UNIT_RESISTANCES", "UNIT_AURA", "UNIT_MAXHEALTH", "UNIT_ATTACK_POWER" }) do
+-- Loading an unrelated item or refreshing an aura must not cancel a long search.
+-- The next work batch compares the refreshed sheet with the original one.
+local function RefreshSheet()
+	cached = nil
+	if G.Refresh then G.Refresh() end
+end
+ns.On("GET_ITEM_INFO_RECEIVED", RefreshSheet)
+ns.OnUnit("UNIT_AURA", "player", RefreshSheet)
+for _, event in ipairs({ "UNIT_STATS", "UNIT_RESISTANCES", "UNIT_MAXHEALTH", "UNIT_ATTACK_POWER" }) do
 	ns.OnUnit(event, "player", G.Invalidate)
 end
 ns.Listen("FD_FORM_CHANGED", G.Invalidate)
@@ -62,6 +73,22 @@ ns.Listen("FD_SPELLS_CHANGED", G.Invalidate)
 
 function G.Restricted()
 	return ns.InCombat() or ns.SecretPredicate("ShouldUnitStatsBeSecret") ~= false
+end
+
+local function TraitData()
+	local points, digits = {}, {}
+	for tree, nodes in ipairs(G.trees) do
+		local row = {}
+		for _, v in ipairs(nodes) do
+			local rank = ns.TalentRank(v[5], v[2], v[3])
+			if not rank or rank < 0 or rank > v[4] then
+				return nil
+			end
+			points[v[1]], row[#row + 1] = rank, rank
+		end
+		digits[tree] = table.concat(row):gsub("0+$", "")
+	end
+	return points, (table.concat(digits, "-"):gsub("-+$", ""))
 end
 
 function G.Snapshot()
@@ -77,19 +104,35 @@ function G.Snapshot()
 		return nil
 	end
 	local signature = ns.TalentSignature()
-	if not signature then
+	local ranks, talentString = TraitData()
+	if not signature or not ranks then
 		return nil
 	end
 	local rating, modifier = Number(GetCombatRatingBonus, 6), Number(GetHitModifier)
 	local _, build = GetBuildInfo()
 	local s = {
 		level = level, build = build, links = links, form = ns.GetForm(),
-		thick = ns.TalentRank("Thick Hide", 134403, 16929),
-		wild = ns.TalentRank("Heart of the Wild", 134419, 17003), talents = signature,
+		thick = ranks.thickHide, wild = ranks.heartOfTheWild, talents = signature,
+		ranks = ranks, talentString = talentString, haste = Number(GetMeleeHaste),
+		mana = Number(UnitPowerMax, "player", Enum.PowerType.Mana), healing = Number(GetSpellBonusHealing),
+		spellCrit = Number(GetSpellCritChance), spellPower = Number(GetSpellBonusDamage, 4),
+		arcanePower = Number(GetSpellBonusDamage, 7), faction = ns.SafeReadable(UnitFactionGroup, "player"),
 		hp = Number(UnitHealthMax, "player"), armor = Number(Armor), defense = Number(Defense),
 		dodge = Number(GetDodgeChance), hit = rating and modifier and rating + modifier,
 		exp = Number(GetExpertise), crit = Number(GetCritChance), ap = Number(AttackPower), skill = Skill(),
 	}
+	local spellRating, spellMod = Number(GetCombatRatingBonus, 8), Number(GetSpellHitModifier)
+	s.spellHit = spellRating and spellMod and spellRating + spellMod
+	local main = links[16] and G.Item(links[16])
+	local relic = links[18] and G.Item(links[18])
+	s.idol = relic and relic.id == 23198 and 2 or 0
+	s.penetration = 0
+	for _, link in pairs(links) do
+		local item = G.Item(link)
+		if item then s.penetration = s.penetration + item.raw.penetration end
+	end
+	s.weapon = main and main.raw.dps
+	s.flat = main and main.raw.weaponDamage
 	for i, key in ipairs(G.schools) do
 		s[key] = Number(Resistance, i + 1)
 	end
@@ -181,9 +224,10 @@ local function DefenseChanges(s, d, after, offset)
 	else
 		d.dodge = nil
 	end
-	-- Only eligible item armor and Thick Hide scale. Unverified extra armor is flagged by the advisor.
-	if thick and s.level >= 40 then
-		d.armor = (d.raw.armor + thick) * 4.6 + d.raw.agi * 2 + d.raw.bonusArmor
+	-- EV-0037: scale base and bonus item armor once. Agility and temporary buffs are separate.
+	if thick and s.level >= 10 then
+		local scale = s.level >= 40 and 4.6 or 2.8
+		d.armor = (d.raw.armor + d.raw.bonusArmor + thick) * scale + d.raw.agi * 2 + d.raw.flatArmor
 	end
 	if s.form ~= "bear" or not d.armor then
 		return
@@ -230,7 +274,21 @@ function G.Project(s, candidate, old, offset)
 		d[key] = raw[key]
 		after[key] = Total(s[key], raw[key])
 	end
-	d.dps, d.skill, d.mp5, d.spi = raw.dps, raw.skill, raw.mp5, raw.spi
+	local ranks = s.ranks or {}
+	local intellect = raw.int * (1 + 0.02 * s.wild)
+	d.mana = d.mana + (intellect - raw.int) * G.ManaPerInt()
+	d.healing = d.healing + intellect * (({ 0.12, 0.25 })[ranks.naturalInstinct] or 0)
+	d.dps, d.skill, d.mp5 = raw.dps, raw.skill, raw.mp5
+	d.spi = raw.spi * (1 + 0.05 * (ranks.livingSpirit or 0))
+	d.penetration, d.weaponDamage = raw.penetration, raw.weaponDamage
+	after.haste, after.mana = Total(s.haste, d.haste), Total(s.mana, d.mana)
+	after.healing, after.spellCrit = Total(s.healing, d.healing), Total(s.spellCrit, d.spellCrit)
+	after.spellHit, after.weapon = Total(s.spellHit, d.spellHit), Total(s.weapon, d.dps)
+	if s.form == "bear" then
+		after.bear = Total(s.ap, d.bear)
+	elseif s.form == "cat" then
+		after.cat = Total(s.ap, d.cat)
+	end
 	DefenseChanges(s, d, after, offset)
 	local skill = s.skill or 5 * s.level
 	local caps = G.Caps(s.level, offset, skill)

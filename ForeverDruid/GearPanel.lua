@@ -6,9 +6,15 @@ if not ns.supported then
 end
 local G, L = ns.gear, ns.L
 
-local function Fingerprint(s, profile)
+function G.Fingerprint(s, profile)
 	local parts = { s.build, s.level, s.form, s.talents, G.OffsetFor(profile), tostring(ns.db.gear.equalEnchants) }
-	for _, stat in ipairs({ "defense", "hit", "exp", "skill", "crit", "armor", "hp", "dodge", "ap" }) do
+	local e = G.Encounter(profile)
+	for _, key in ipairs({ "name", "targets", "school", "hit", "swing", "magic", "armor", "duration", "bleed", "splash", "piercing" }) do
+		parts[#parts + 1] = tostring(e[key])
+	end
+	for _, stat in ipairs({ "defense", "hit", "exp", "skill", "crit", "armor", "hp", "dodge", "ap", "haste",
+		"weapon", "flat", "penetration", "idol", "arcanePower", "mana", "healing", "spellCrit", "spellHit", "spellPower",
+		"fire", "frost", "shadow", "nature", "arcane" }) do
 		parts[#parts + 1] = tostring(s[stat])
 	end
 	for _, slot in ipairs(G.slots) do
@@ -34,7 +40,7 @@ function G.ImportWeights(s, profile, input)
 	end
 	local values = {}
 	for token in input:gmatch("%S+") do
-		local key, str = token:match("^(%a+)=([+-]?[%d%.]+)$")
+		local key, str = token:match("^(%w+)=([+-]?[%d%.]+)$")
 		local n = tonumber(str)
 		if not allowed[key] or not n or math.abs(n) > 100000 or values[key] then
 			return false
@@ -44,29 +50,15 @@ function G.ImportWeights(s, profile, input)
 	if not next(values) then
 		return false
 	end
-	G.Character().weights[profile] = { values = values, source = Fingerprint(s, profile) }
+	G.Character().weights[profile] = { values = values, source = G.Fingerprint(s, profile) }
 	return true
 end
 
 function G.Estimate(s, profile, d)
 	local entry = G.Character().weights[profile]
-	if not entry then
-		return nil
-	end
-	if entry.source ~= Fingerprint(s, profile) then
-		return L["Weights stale, recalibrate"]
-	end
-	if d.missing or next(d.flags) then
-		return nil
-	end
-	local points = 0
-	for key, w in pairs(entry.values) do
-		if not d[key] then
-			return nil
-		end
-		points = points + w * d[key]
-	end
-	return (L["Custom weights %+.2f EP"]):format(points)
+	if not entry then return nil end
+	if entry.source ~= G.Fingerprint(s, profile) then return L["Weights stale, recalibrate"] end
+	if d.ep then return (L["Custom weights %+.2f EP"]):format(d.ep) end
 end
 
 -- EquipmentSpec order. Empty slots need placeholders, especially before the relic.
@@ -93,7 +85,8 @@ function G.Export(s)
 		end
 		items[#items + 1] = value
 	end
-	return '{"class":"Druid","flavor":"forever","gear":{"items":[' .. table.concat(items, ",") .. ']}}'
+	local talents = s.talentString and s.talentString:match("^[%d%-]+$") and ('"talents":"' .. s.talentString .. '",') or ""
+	return '{"class":"Druid","flavor":"forever",' .. talents .. '"gear":{"items":[' .. table.concat(items, ",") .. ']}}'
 end
 
 local function Value(n, pct)
@@ -182,38 +175,13 @@ function G.Dashboard(s, profile)
 		end
 	end
 	rows[#rows + 1] = L["Saved sets"] .. "  " .. (#names > 0 and table.concat(names, ", ") or L["none"])
-	rows[#rows + 1] = L["Snapshot at refresh. ? means unavailable. Caps are PvE estimates."]
+	rows[#rows + 1] = L["? means unavailable. PvE thresholds are estimates."]
 	return table.concat(rows, "\n")
 end
 
--- On demand only. Consider both replacements and never silently rank a partial result.
-function G.Scan(s, profile)
-	local result, seen, skipped = {}, {}, 0
-	for bag = 0, 4 do
-		for i = 1, ns.SafeReadable(C_Container.GetContainerNumSlots, bag) or 0 do
-			local link = ns.SafeReadable(C_Container.GetContainerItemLink, bag, i)
-			if link and not seen[link] then
-				seen[link] = true
-				local item = G.Item(link)
-				if not item then
-					skipped = skipped + 1
-				elseif item.slot and not item.unwearable and ns.SafeReadable(C_Item.IsUsableItem, item.id) then
-					for _, swap in ipairs(G.Swaps(item, s.links)) do
-						local d = G.Evaluate(s, item, swap, profile)
-						if d and d.status == "up" then
-							result[#result + 1] = link .. " / " .. G.SwapName(swap) .. " - " .. d.verdict
-						elseif not d or d.status == "partial" then
-							skipped = skipped + 1
-						end
-					end
-				end
-			end
-		end
-	end
-	return result, skipped
-end
+G.Scan = G.Ranked
 
-local panel, copy
+local copy
 local function ExportWindow(s)
 	local json = G.Export(s)
 	if not json then
@@ -222,7 +190,7 @@ local function ExportWindow(s)
 	end
 	if not copy then
 		copy = ns.Window("ForeverDruidGearExport", L["WoWSims gear"], 510, 270)
-		copy.body:SetText(L["Copy to WoWSims > Import > Addon. Gear only. Check enchants, suffixes and talents in the simulator."])
+		copy.body:SetText(L["Copy to WoWSims > Import > Addon. Gear and talents. Check enchants, suffixes and talent ranks."])
 		local scroll = CreateFrame("ScrollFrame", "ForeverDruidGearScroll", copy, "InputScrollFrameTemplate")
 		scroll:SetPoint("TOPLEFT", 18, -90)
 		scroll:SetPoint("BOTTOMRIGHT", -18, 20)
@@ -237,28 +205,7 @@ local function ExportWindow(s)
 	copy.edit:HighlightText()
 end
 
-local function Show(s, profile)
-	if not panel then
-		panel = ns.Window("ForeverDruidGear", L["Forever Druid - Gear Advisor"], 530, 410)
-		local function Button(label, x, command)
-			local button = ns.WindowButton(panel, L[label], 112, function()
-				G.Command(command)
-			end)
-			button:SetPoint("BOTTOMLEFT", x, 16)
-		end
-		Button("Refresh", 16, "")
-		Button("Scan bags", 137, "scan")
-		Button("Save set", 258, "save")
-		Button("WoWSims", 379, "export")
-	end
-	panel.body:SetText(G.Dashboard(s, profile))
-	panel:Show()
-end
-
 ns.On("PLAYER_REGEN_DISABLED", function()
-	if panel then
-		panel:Hide()
-	end
 	if copy then
 		copy:Hide()
 	end
@@ -266,13 +213,17 @@ end)
 
 local function Help()
 	ns.Print(L["/fd gear [bear|dungeon|threat|health|cat|hybrid|healer|balance|pvp|auto|classic]"])
+	ns.Print(L["/fd gear optimize, stop, bis [slot] [phase], enchant [slot] [phase], compare <role>"])
+	ns.Print(L["/fd gear encounter [auto|raid|onyxia|umbrinoth|physical|magic|trash|farm|adds]"])
+	ns.Print(L["/fd gear minimum hp=8000 hit=6, scenario hit=5000 swing=3, model, check, history, record on|off"])
+	ns.Print(L["/fd gear import, measure, phase 1|2, talents, priorities, loot on|off. Use clear to reset numeric inputs."])
 	ns.Print(L["/fd gear [fire|nature|frost|shadow|arcane] for Bear resistance sets"])
 	ns.Print(L["/fd gear save [role], delete <role>, scan, export, weights <key=value ...|clear>"])
 	ns.Print(L["/fd gear effect <itemID> <stat> <amount> <uptime %> or effect <itemID> clear"])
 end
 
 local function Effect(input)
-	local id, key, amount, uptime = input:match("^(%d+)%s+(%a+)%s*(%d*)%s*(%d*)$")
+	local id, key, amount, uptime = input:match("^(%d+)%s+(%w+)%s*(%d*)%s*(%d*)$")
 	id, amount, uptime = tonumber(id), tonumber(amount), tonumber(uptime)
 	if not id or id <= 0 or id > 100000000 then
 		return Help()
@@ -297,9 +248,7 @@ function G.Command(input)
 		ns.db.gear.profile = cmd
 		ns.Print(L["Gear Advisor"], G.names[cmd])
 		if cmd == "classic" then
-			if panel then
-				panel:Hide()
-			end
+			G.Close()
 			return
 		end
 		cmd = ""
@@ -317,7 +266,7 @@ function G.Command(input)
 	end
 	local db = G.Character()
 	if cmd == "" then
-		Show(s, profile)
+		G.Show(s, profile)
 	elseif cmd == "save" or cmd == "delete" then
 		local key = arg == "" and profile or strlower(arg)
 		if not G.names[key] or key == "classic" or key == "auto" or key == "none" or (cmd == "delete" and arg == "") then
@@ -330,15 +279,7 @@ function G.Command(input)
 			db.sets[key] = nil
 			ns.Print(L["Removed equipment snapshot"], G.names[key])
 		end
-		if panel and panel:IsShown() then
-			Show(s, profile)
-		end
-	elseif cmd == "scan" then
-		local rows, skipped = G.Scan(s, profile)
-		ns.Print(G.names[profile], L["bag upgrades"], #rows, L["incomplete comparisons"], skipped)
-		for _, line in ipairs(rows) do
-			ns.Print(line)
-		end
+		G.Refresh()
 	elseif cmd == "export" then
 		ExportWindow(s)
 	elseif cmd == "weights" then
@@ -350,6 +291,8 @@ function G.Command(input)
 		ns.Print(L["Updated weights"], G.names[profile])
 	elseif cmd == "effect" then
 		Effect(arg)
+	elseif G.Run(s, profile, cmd, arg) then
+		return
 	else
 		Help()
 	end

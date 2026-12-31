@@ -496,26 +496,32 @@ local function MainPage()
 			return ns.db.gear[key]
 		end, function(value)
 			ns.db.gear[key] = value
+			ns.gear.Invalidate()
 		end, L[tip], function(value)
 			return ns.gear.names[value] or L[value]
 		end)
 	end
 	GearChoice("Compare for", "profile", ns.GEAR_PROFILES, "Pick a role even in caster form. Follow role changes as you shift.")
-	GearChoice("Also compare for", "offspec", ns.GEAR_OFFSPECS, "Include a short second verdict with the same gear and talents.")
+	GearChoice("Also compare for", "offspec", ns.GEAR_OFFSPECS, "Use that role’s saved set when available, or your equipped gear.")
 	GearChoice("Details key", "details", ns.GEAR_MODIFIERS, "Hold before hovering for avoidance, effective accuracy and projected totals.")
 	GearChoice("Saved sets key", "secondary", ns.GEAR_MODIFIERS, "Hold before hovering to compare against saved equipment.")
 	b:Slider(L["Enemy levels above you"], 0, 3, 1, function()
 		return ns.gear.Offset()
 	end, function(value)
 		ns.db.gear.offset = math.floor(value + 0.5)
+		ns.gear.Invalidate()
 	end, L["Use 3 for raid bosses. Dungeon comparisons stop at +2 and PvP uses your own level."])
 	local function GearCheck(label, key, tip)
 		b:Check(L[label], function()
 			return ns.db.gear[key]
 		end, function(value)
 			ns.db.gear[key] = value
+			ns.gear.Invalidate()
 		end, L[tip])
 	end
+	GearCheck("Estimated scores", "scores", "Show role scores. Shift expands the modeled changes for tanking.")
+	GearCheck("Loot advice", "loot", "Suggest a main or secondary role out of combat. Never rolls for you.")
+	GearCheck("Local gear history", "record", "Remember the last 30 comparisons and readable target threat summaries on this character.")
 	GearCheck("Show recommendation", "summary", "Include a verdict for the selected role.")
 	GearCheck("Show cap gains and excess", "warnings", "Losses always show.")
 	GearCheck("Physical effective health", "effectiveHealth", "Show direct physical damage you can survive in Dire Bear, excluding avoidance.")

@@ -98,7 +98,13 @@ The `.toc` load order is the dependency order:
 | `GearItems.lua` | Item stat keys, conversions, link cache and slot replacements |
 | `GearModel.lua` | Out-of-combat character snapshot, caps and estimated changes |
 | `GearAdvisor.lua` | Profiles, comparisons, restrictions and advice lines |
-| `GearPanel.lua` | Gear commands, dashboard, bag scan, custom weights and export |
+| `GearData.lua`, `GearCatalog1.lua` through `GearCatalog4.lua` | Generated Forever talents, effects, enchants, sets and lazy equipment records |
+| `GearEffects.lua` | Final set counts, proc estimates, permanent stat aggregation and unique categories |
+| `GearScores.lua` | Encounters, level 60 combat estimates, scoring and minimums |
+| `GearPlanner.lua` | Read-only bag search, combinations, phase lists, enchants and loot suggestions |
+| `GearJournal.lua` | Local measurement and Pawn imports, swap verification, threat transitions and history |
+| `GearPanel.lua` | Command entry point, sheet summaries, per-character calibration identity and WoWSims export |
+| `GearUI.lua` | Dashboard, priorities, paged results, imports and encounter controls |
 | `Tooltip.lua` | Original all-form comparison and shared tooltip entry point |
 | `Commands.lua` | Slash commands (`/fd ...`) and key bindings |
 | `Options.lua` | The settings pages |
@@ -179,6 +185,23 @@ synthetic rates, including a deliberately simple armor curve, to catch hard-code
 A test that changes the stats behind an existing item link should fire `GET_ITEM_INFO_RECEIVED`.
 The development probe records the keys returned by `GetItemStats` for each equipped slot in
 `gearKeys` outside combat. Check a real item there before extending the mapping.
+
+### Updating Gear Advisor data
+
+Run `python3 -B tests/test_gear_import.py` to test offline log and EP conversion. This needs
+only Python 3.10+ and synthetic input. The Lua suite includes `tests/suites/planning.lua`
+for combinations, floor enforcement, set breakpoints, proc uptime, calibration and combat events.
+
+To regenerate the offline data, check out [wowsims/forever](https://github.com/wowsims/forever)
+at `e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb` and run
+`python3 scripts/gear-data.py /path/to/forever`. The input files are `assets/database/db.json`,
+`assets/database/tooltips.json` and `ui/sim/talents/trees/druid.json`.
+The generated Lua ships in the TOC. Neither Python nor a network connection is needed by the addon.
+
+When updating the pin, check stat indices against `proto/common.proto`, rating units against
+`ui/sim/constants/mechanics.ts`, class and item restrictions, talent IDs, set spells, effects
+and the licence notice. Review the catalogue counts and phase options, update the fixtures
+and guide, and run `bash scripts/package.sh` after the separate lint and test runs.
 
 ## Probe-driven changes
 
