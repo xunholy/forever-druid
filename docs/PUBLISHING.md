@@ -33,9 +33,17 @@ Check a build without uploading: download the packager's `release.sh` and run
 
 ## Project icon
 
-`docs/icon.png` (512×512) is the CurseForge / Wago project avatar; `docs/icon.svg` is its source.
-Re-render after editing the SVG, e.g. with headless Chrome:
-`google-chrome --headless=new --default-background-color=00000000 --window-size=512,512 --screenshot=docs/icon.png docs/icon.svg`.
+The README uses `docs/icon.png` at 128×128. Use the same 512×512 PNG for the CurseForge
+and Wago project avatars. The in-game icon is configured separately in the addon's TOC.
+
+This fan-made icon joins the Horde and Alliance crests with a Druid vine shaped like an
+infinity symbol. The faction designs reference [Blizzard's World of Warcraft artwork](https://worldofwarcraft.blizzard.com/game/races).
+
+To rebuild the PNG from the full-size artwork, run ImageMagick 7 from the repository root.
+
+```sh
+magick docs/icon-source.webp -filter Lanczos -resize 512x512 -strip PNG24:docs/icon.png
+```
 
 ## Screenshots
 
