@@ -243,6 +243,7 @@ end
 ---------------------------------------------------------------------------
 
 local RANGES = {
+	["gear.offset"] = { 0, 3 },
 	scale = { 0.5, 2 }, fadeOutOfCombat = { 0, 1 },
 	["layout.gap"] = { 0, 20 }, ["minimap.angle"] = { 0, 360 },
 	["modules.*.scale"] = { 0.5, 2 }, ["modules.*.spacing"] = { 0, 20 }, ["modules.*.size"] = { 6, 64 },
@@ -252,6 +253,8 @@ local RANGES = {
 	["modules.targetauras.bleedThreshold"] = { 0.05, 0.4 },
 }
 local CHOICES = {
+	["gear.profile"] = "GEAR_PROFILES", ["gear.offspec"] = "GEAR_OFFSPECS",
+	["gear.details"] = "GEAR_MODIFIERS", ["gear.secondary"] = "GEAR_MODIFIERS",
 	["style.icons"] = "ICON_STYLES",
 	role = "CASTER_ROLES",
 }

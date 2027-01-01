@@ -1571,6 +1571,9 @@ function GetShapeshiftFormInfo(i)
 end
 
 C_Secrets = {
+	ShouldUnitStatsBeSecret = function()
+		return S.inCombat or S.statsSecret or false
+	end,
 	ShouldUnitPowerBeSecret = function()
 		return S.secretPower
 	end,
@@ -1838,7 +1841,20 @@ C_UnitAuras = {
 	end,
 }
 
+W.sets, W.unique, W.effects, W.pending = {}, {}, {}, {}
 C_Item = {
+	GetItemInfo = function(link)
+		if not W.pending[link] and W.itemStats[link] then
+			return "Item", link, 3, 60, 60, "Armor", "Leather", 1, W.itemSlots[link], 0, 0, 4, 2, 1, 0, W.sets[link]
+		end
+	end,
+	GetItemUniquenessByID = function(id)
+		if W.limits and W.limits[id] then return false, "Group", 1, W.limits[id] end
+		return W.unique[id] or false
+	end,
+	GetItemSpell = function(link)
+		return W.effects[link]
+	end,
 	GetItemCount = function(id)
 		return S.items[id] or 0
 	end,
@@ -1871,8 +1887,81 @@ C_Container = {
 -- point of defense). W.state.statsSecret = true hides them, as Forever does when unit stats are
 -- restricted. GetCritChanceFromStat and friends return fractions, as the client's do.
 local function StatSecret(v)
-	return S.statsSecret and W.Secret() or v
+	return (S.inCombat or S.statsSecret) and W.Secret() or v
 end
+-- Camelot PaperDollFrameStats and the generated SkillInfo, PaperDollInfo and Item APIs.
+-- Values are fixtures. The armor curve is deliberately synthetic to test use of the API.
+W.sheet = { defense = 440, armor = 12000, hit = 7.8, expertise = 6, crit = 31, dodge = 34, skill = 300 }
+function UnitResistance(_, index)
+	return 0, 0, StatSecret(index * 10), 0
+end
+function GetSpellBonusDamage(school)
+	return StatSecret(100 + school)
+end
+function GetSpellBonusHealing()
+	return StatSecret(200)
+end
+function GetSpellHitModifier()
+	return StatSecret(1)
+end
+function GetManaRegen()
+	return StatSecret(25)
+end
+function UnitDefenseSkill()
+	return StatSecret(300), StatSecret(W.sheet.defense - 300)
+end
+function UnitArmor()
+	return StatSecret(0), StatSecret(W.sheet.armor), StatSecret(0), StatSecret(0)
+end
+function UnitAttackPower()
+	return StatSecret(900), StatSecret(55), StatSecret(0)
+end
+function GetCombatRatingBonus()
+	return StatSecret(W.sheet.hit)
+end
+function GetHitModifier()
+	return StatSecret(W.sheet.modifier or 0)
+end
+function GetExpertise()
+	return StatSecret(W.sheet.expertise)
+end
+function GetMeleeHaste()
+	return StatSecret(W.sheet.haste or 0)
+end
+function GetSpellCritChance()
+	return StatSecret(9)
+end
+function GetServerTime()
+	return 1700000000 + math.floor(W.now)
+end
+function GetLootRollItemLink(id)
+	return W.rolls and W.rolls[id]
+end
+function GetCritChance()
+	return StatSecret(W.sheet.crit)
+end
+function GetDodgeChance()
+	return StatSecret(W.sheet.dodge)
+end
+function IsAltKeyDown()
+	return S.alt or false
+end
+function IsControlKeyDown()
+	return S.ctrl or false
+end
+C_SkillInfo = {
+	GetSkillLineInfoByID = function(id)
+		if id == 3014 then
+			return { rank = StatSecret(W.sheet.skill), modifier = StatSecret(0) }
+		end
+	end,
+}
+C_PaperDollInfo = {
+	GetArmorEffectiveness = function(armor, level)
+		return StatSecret(armor / (armor + 100 * level))
+	end,
+}
+
 function GetCritChanceFromStat(stat, value)
 	return StatSecret(stat == 2 and value / 20 / 100 or 0)
 end

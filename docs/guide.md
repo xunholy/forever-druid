@@ -392,6 +392,10 @@ FD macros don't need this: `/cast` always uses your highest rank.
 
 ## Item tooltips
 
+For role-specific advice, see [Gear Advisor](gear-advisor.md). Open `/fd gear` for a preview,
+or `/fd gear bear` to turn on Bear comparisons. Hold Shift before hovering for more detail.
+Use `/fd gear classic` to restore the default described below.
+
 Item tooltips get a Forever Druid section that turns the item's stats into what they do for you.
 Against what you're wearing in that slot it opens with a verdict, such as `vs Old Band: upgrade` or
 `2 better, 4 worse`, then lists only the lines that change, each with the difference in brackets,
@@ -401,6 +405,7 @@ green when better and red when worse. A ring or trinket is compared with both of
 - **Cat and Bear attack power.** Cat is 2 per Strength, 1 per Agility, plus attack power; Bear is 2
   per Strength plus attack power. These are the Classic druid formulas.
 - **Crit, hit, haste and dodge chance**, from Agility and from crit, hit, haste and dodge ratings.
+- **Expertise** and **weapon DPS** when the item reports them. A two-handed weapon replaces both hands.
 - **Health** from Stamina, **armor** including 2 per Agility, and **defense** from defense rating.
 - **Mana** and **spell crit chance** from Intellect, **spell hit**, **healing**, **spell damage**,
   **mana per 5** and **Spirit**.

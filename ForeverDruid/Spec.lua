@@ -84,10 +84,10 @@ end
 local function ActiveConfigID()
 	local spec = C_SpecializationInfo
 	local ok, configID = pcall(spec.GetCombatConfigIDForSpecGroup, spec.GetActiveSpecGroup())
-	if ok and configID then
+	if ok and ns.Readable(configID) then
 		return configID
 	end
-	return C_ClassTalents.GetActiveConfigID()
+	return ns.SafeReadable(C_ClassTalents.GetActiveConfigID)
 end
 
 -- Returns { {key=, name=, spent=}, ... } or nil when the client exposes no tree data.
@@ -174,36 +174,72 @@ end
 local talents
 local function ReadTalents()
 	local configID = ActiveConfigID()
-	local config = configID and C_Traits.GetConfigInfo(configID)
-	if not config then
+	local config = configID and ns.SafeReadable(C_Traits.GetConfigInfo, configID)
+	if not config or not ns.Readable(config.treeIDs) or not ns.Readable(config.treeIDs[1]) then
 		return nil
 	end
-	local found = {}
+	local found, signature = { definitions = {}, spells = {} }, {}
 	for _, treeID in ipairs(config.treeIDs or {}) do
-		for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID) or {}) do
-			local node = C_Traits.GetNodeInfo(configID, nodeID)
-			local active = node and node.activeEntry
-			if active and (ns.Readable(node.activeRank) or 0) > 0 then
-				local entry = C_Traits.GetEntryInfo(configID, active.entryID)
-				local definition = entry and entry.definitionID and C_Traits.GetDefinitionInfo(entry.definitionID)
-				local name = definition and definition.spellID and ns.GetSpellNameSafe(definition.spellID)
+		local nodes = ns.Readable(treeID) and ns.SafeReadable(C_Traits.GetTreeNodes, treeID)
+		if not nodes then
+			return nil
+		end
+		for _, nodeID in ipairs(nodes) do
+			local node = ns.Readable(nodeID) and ns.SafeReadable(C_Traits.GetNodeInfo, configID, nodeID)
+			if ns.IsSecret(node) or not node or ns.IsSecret(node.activeRank) then
+				return nil
+			end
+			local rank = node.activeRank or 0
+			if rank > 0 then
+				local active = ns.Readable(node.activeEntry)
+				local id = active and ns.Readable(active.entryID)
+				local entry = id and ns.SafeReadable(C_Traits.GetEntryInfo, configID, id)
+				local def = entry and ns.Readable(entry.definitionID)
+				local definition = def and ns.SafeReadable(C_Traits.GetDefinitionInfo, def)
+				local spell = definition and ns.Readable(definition.spellID)
+				if not spell then
+					return nil
+				end
+				found.definitions[def], found.spells[spell] = rank, rank
+				signature[#signature + 1] = def .. "=" .. rank
+				local name = ns.GetSpellNameSafe(spell)
 				if name then
-					found[strlower(name)] = true
+					found[strlower(name)] = rank
 				end
 			end
 		end
 	end
+	table.sort(signature)
+	found.signature = table.concat(signature, ",")
 	return found
 end
 
--- Whether you have a point in a talent (a catalogue key).
-function ns.HasTalent(key)
+-- Definition IDs are stable across ranks and locales. Keep spell and name fallbacks
+-- for older clients and for the catalogue used by the HUD.
+local function Talents()
 	if not talents then
 		local ok, found = pcall(ReadTalents)
 		talents = ok and found or nil
 	end
-	local name = ns.SpellName(key)
-	return (talents ~= nil and name ~= nil and talents[strlower(name)] == true) or ns.IsKnown(key)
+	return talents
+end
+
+function ns.TalentRank(key, definitionID, spellID)
+	local t = Talents()
+	if not t then
+		return nil
+	end
+	local name = ns.SpellName(key) or key
+	return t.definitions[definitionID] or t.spells[spellID] or t[strlower(name)] or 0
+end
+
+function ns.TalentSignature()
+	local t = Talents()
+	return t and t.signature
+end
+
+function ns.HasTalent(key)
+	return (ns.TalentRank(key) or 0) > 0 or ns.IsKnown(key)
 end
 
 local function ForgetTalents()

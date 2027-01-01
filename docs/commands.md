@@ -68,6 +68,40 @@ Part names for `/fd toggle`: `manabar`, `powerbar`, `fsr` (five-second rule),
 | `/fd profile export` | A text string of your profile, to share |
 | `/fd profile import` | Paste a profile string; it's added as a new profile |
 
+## Gear Advisor
+
+Open the [comparison guide](gear-advisor.md) for the role list, formulas and weight units.
+
+| Command | What it does |
+|---|---|
+| `/fd gear` | Open or refresh the current snapshot without changing the tooltip |
+| `/fd gear help` | List comparison roles and commands |
+| `/fd gear bear` | Set a role and open the panel. Substitute another role, `auto` or `classic` |
+| `/fd gear save [role]` | Replace this character's saved snapshot for a role |
+| `/fd gear delete <role>` | Remove a saved snapshot |
+| `/fd gear compare [role]` | Compare the saved sheet and equipment with your current set |
+| `/fd gear priorities` | See what individual stat increases buy on your current gear |
+| `/fd gear talents` | Inspect active ranks and the simulator talent string |
+| `/fd gear encounter onyxia` | Load a fight preset. Use `encounter` to list choices or `encounter auto` to reset |
+| `/fd gear scenario hit=5000 swing=3` | Set average swing damage and timing. Optional fields include `peak=5500 crush=15 mob=demon`. Use `scenario clear` to reset |
+| `/fd gear model` | Inspect damage, unhealed time, burst, ability threat and rage estimates |
+| `/fd gear minimum hp=8000 hit=6` | Require totals for this role. Use `minimum` to view and `minimum clear` to reset |
+| `/fd gear scan` | Rank single-item upgrades from the backpack and four regular bags |
+| `/fd gear optimize` | Find a combination of equipped and bag items that preserves caps and minimums |
+| `/fd gear phase 2` | Include phase 2 sources. Use `phase 1` to reset |
+| `/fd gear bis [slot] [phase]` | Find ranked alternatives and known sources, for example `bis main 2` |
+| `/fd gear enchant [slot] [phase]` | Compare possible enchants with the current one |
+| `/fd gear stop` | Stop the current search |
+| `/fd gear loot on` | Enable local roll suggestions. Disable with `loot off` |
+| `/fd gear check` | Verify the prediction after your next swap |
+| `/fd gear record on` | Record swap and threat history locally. Disable with `record off` |
+| `/fd gear history` | View the last 30 records. Remove with `history clear` |
+| `/fd gear export` | Copy equipment and talents into WoWSims |
+| `/fd gear import` | Paste a WoWSims Druid Pawn EP scale |
+| `/fd gear measure` | Paste numeric observations. Remove the calibration with `measure clear` |
+| `/fd gear weights hp=1 armor=0.2` | Set personal weights for the current role and gear. Remove with `/fd gear weights clear` |
+| `/fd gear effect 12345 armor 1000 20` | Annotate item 12345 with 1,000 armor at 20% uptime. Remove with `/fd gear effect 12345 clear` |
+
 ## Diagnostics
 
 | Command | Does |

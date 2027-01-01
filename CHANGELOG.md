@@ -3,6 +3,19 @@
 ## Unreleased
 
 **New**
+
+- Optional Gear Advisor. Use `/fd gear bear` to compare drops for tanking. See thresholds,
+  survival and threat together, save a second set or check your bags for upgrades. Other roles
+  include Cat, Bear / Cat, Restoration and Balance. Use `/fd gear classic` to switch back.
+  Two-handed weapons now compare against both hands in the original tooltip too.
+- Gear planning for WoW Forever. Inspect stat priorities, estimate survival and threat by
+  encounter, find bag combinations that preserve minimums, and compare phase gear and enchants.
+  Set bonuses and known temporary effects appear separately. Save gear and talents for
+  WoWSims, import EP or fight measurements, and verify projected stats after a swap.
+  Loot suggestions and automatic history are opt-in. See the [player guide](docs/gear-advisor.md).
+- Gear Advisor accounts for Feral Combat skill, fixed percentage enchants, creature-specific
+  bonuses and capped spell Hit. The raid presets distinguish average swings from peak damage.
+  Bag scans can compare a spare ring while equipped ring tooltips keep their original behaviour.
 - Kill marker (off by default; its own settings page): marks on your target's health bar how much
   damage your bleeds and DoTs still have to deal, with a skull on the portrait once that's enough
   to kill it. It learns the real size of your ticks as you fight. `/fd kill` shows what it knows.

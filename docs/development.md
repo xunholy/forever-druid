@@ -95,7 +95,17 @@ The `.toc` load order is the dependency order:
 | `Macros.lua` | Creating, updating and deleting them, and the FD Reshift button |
 | `Ranks.lua` | Highest-rank action bar upgrades |
 | `Leveling.lua` | Reagent restock, trainer and class-quest reminders |
-| `Tooltip.lua` | Druid values on item tooltips |
+| `GearItems.lua` | Item stat keys, conversions, link cache and slot replacements |
+| `GearModel.lua` | Out-of-combat character snapshot, caps and estimated changes |
+| `GearAdvisor.lua` | Profiles, comparisons, restrictions and advice lines |
+| `GearData.lua`, `GearCatalog1.lua` through `GearCatalog4.lua` | Generated Forever talents, effects, enchants, sets and lazy equipment records |
+| `GearEffects.lua` | Final set counts, proc estimates, permanent stat aggregation and unique categories |
+| `GearScores.lua` | Encounters, level 60 combat estimates, scoring and minimums |
+| `GearPlanner.lua` | Read-only bag search, combinations, phase lists, enchants and loot suggestions |
+| `GearJournal.lua` | Local measurement and Pawn imports, swap verification, threat transitions and history |
+| `GearPanel.lua` | Command entry point, sheet summaries, per-character calibration identity and WoWSims export |
+| `GearUI.lua` | Dashboard, priorities, paged results, imports and encounter controls |
+| `Tooltip.lua` | Original all-form comparison and shared tooltip entry point |
 | `Commands.lua` | Slash commands (`/fd ...`) and key bindings |
 | `Options.lua` | The settings pages |
 | `MinimapButton.lua` | Minimap button and its menu, and the menu of an unlocked piece |
@@ -169,6 +179,32 @@ expectation.
 When you add a feature, add a scenario, and include the case where the client hides what the
 feature needs. If the stub lacks an API, add it to the stub modelled on the API docs. Never make
 the stub more permissive than the client.
+
+The [Gear Advisor guide](gear-advisor.md) lists assumptions and live checks. Its suite uses
+synthetic rates, including a deliberately simple armor curve, to catch hard-coded conversions.
+A test that changes the stats behind an existing item link should fire `GET_ITEM_INFO_RECEIVED`.
+The development probe records the keys returned by `GetItemStats` for each equipped slot in
+`gearKeys` outside combat. Check a real item there before extending the mapping.
+
+### Updating Gear Advisor data
+
+Run `python3 -B tests/test_gear_import.py` to test offline log and EP conversion. This needs
+only Python 3.10+ and synthetic input. The Lua suite includes `tests/suites/planning.lua`
+for combinations, floor enforcement, set breakpoints, proc uptime, calibration and combat events.
+`tests/suites/validation.lua` checks named item effects, enemy damage, all role views, both
+factions and all equipment slots. See the [validation checklist](gear-validation.md) for the
+remaining live-client checks.
+
+To regenerate the offline data, check out [wowsims/forever](https://github.com/wowsims/forever)
+at `e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb` and run
+`python3 scripts/gear-data.py /path/to/forever`. The input files are `assets/database/db.json`,
+`assets/database/tooltips.json` and `ui/sim/talents/trees/druid.json`.
+The generated Lua ships in the TOC. Neither Python nor a network connection is needed by the addon.
+
+When updating the pin, check stat indices against `proto/common.proto`, rating units against
+`ui/sim/constants/mechanics.ts`, class and item restrictions, talent IDs, set spells, effects
+and the licence notice. Review the catalogue counts and phase options, update the fixtures
+and guide, and run `bash scripts/package.sh` after the separate lint and test runs.
 
 ## Probe-driven changes
 

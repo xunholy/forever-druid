@@ -12,6 +12,7 @@ local L = ns.L
 
 ns.RELEASE_NOTES = {
 	{ version = "0.10.0", notes = {
+		"Try /fd gear bear for tank comparisons, stat thresholds and a bag scan. Pick another role in settings or use /fd gear classic to return.",
 		"Your bleeds, HoTs, buffs and Clearcasting now show properly during a fight, including ones gained mid-fight. So do missing debuffs and \"Let it bleed\".", -- luacheck: no max line length
 		"Unlocking the HUD brings up a small bar with Done, Grid, Sample icons and Reset. Starting a fight locks it for you.",
 		"Every settings page has a Move it button and a Reset this page button.",
