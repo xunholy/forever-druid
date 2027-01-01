@@ -33,7 +33,8 @@ Check a build without uploading: download the packager's `release.sh` and run
 
 ## Project icon
 
-The README uses `docs/icon.png` at 128×128. Use the same 512×512 PNG for the CurseForge
+The README displays `docs/icon.png` at 192×192 so the “World of Warcraft Forever”
+inscription is legible along the lower rim. Use the same 512×512 PNG for the CurseForge
 and Wago project avatars. The in-game icon is configured separately in the addon's TOC.
 
 The red Horde crest and brass Alliance lion sit over a bear claw inspired by the Druid

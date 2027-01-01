@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/icon.png" alt="Horde and Alliance crests over a Druid bear claw on a weathered bronze medallion" width="128" height="128">
+  <img src="docs/icon.png" alt="Horde and Alliance crests over a Druid bear claw, with World of Warcraft Forever along the bronze rim" width="192" height="192">
 </p>
 
 <h1 align="center">Forever Druid</h1>
