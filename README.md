@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="docs/icon.png" alt="Horde and Alliance crests over a Druid bear claw, with World of Warcraft Forever along the bronze rim" width="192" height="192">
-</p>
-
-<h1 align="center">Forever Druid</h1>
+<h1 align="center">
+  <img src="docs/icon-source.webp" alt="World of Warcraft – Druids Forever" width="475">
+</h1>
 
 <h3 align="center">One druid addon for World of Warcraft: Forever, in place of the usual stack</h3>
 

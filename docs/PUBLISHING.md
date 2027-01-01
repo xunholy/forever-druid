@@ -33,19 +33,19 @@ Check a build without uploading: download the packager's `release.sh` and run
 
 ## Project icon
 
-The README displays `docs/icon.png` at 192×192 so the “World of Warcraft Forever”
-inscription is legible along the lower rim. Use the same 512×512 PNG for the CurseForge
-and Wago project avatars. The in-game icon is configured separately in the addon's TOC.
-
-The red Horde crest and brass Alliance lion sit over a bear claw inspired by the Druid
-class icon. Keep the corners transparent so the circular bronze rim works on both light
-and dark backgrounds. The faction crests reference
+The README displays the wide shield in `docs/icon-source.webp` at 475×207 pixels.
+“World of Warcraft” sits above “Druids Forever” on dark, battle-worn iron.
+The Horde crest and Alliance lion reference
 [Blizzard's World of Warcraft artwork](https://worldofwarcraft.blizzard.com/game/races).
 
-To rebuild the PNG from the full-size artwork, run ImageMagick 7 from the repository root.
+For a square project avatar on CurseForge or Wago, use `docs/icon.png` (512×512).
+The transparent space above and below the shield keeps both crests in view.
+The addon folder remains `ForeverDruid` and the TOC controls the in-game icon.
+
+To rebuild the square PNG, run ImageMagick 7 from the repository root.
 
 ```sh
-magick docs/icon-source.webp -filter Lanczos -resize 512x512 -strip PNG32:docs/icon.png
+magick docs/icon-source.webp -filter Lanczos -resize 512x512 -background none -gravity center -extent 512x512 -strip PNG32:docs/icon.png
 ```
 
 ## Screenshots
