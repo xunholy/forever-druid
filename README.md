@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="docs/icon.png" alt="Forever Druid icon: a dark cat with glowing eyes and a leaf on its brow under a crescent moon" width="128">
-</p>
-
-<h1 align="center">Forever Druid</h1>
+<h1 align="center">
+  <img src="docs/icon-source.webp" alt="World of Warcraft – Druids Forever" width="475">
+</h1>
 
 <h3 align="center">One druid addon for World of Warcraft: Forever, in place of the usual stack</h3>
 

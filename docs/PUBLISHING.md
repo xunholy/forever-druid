@@ -33,9 +33,20 @@ Check a build without uploading: download the packager's `release.sh` and run
 
 ## Project icon
 
-`docs/icon.png` (512×512) is the CurseForge / Wago project avatar; `docs/icon.svg` is its source.
-Re-render after editing the SVG, e.g. with headless Chrome:
-`google-chrome --headless=new --default-background-color=00000000 --window-size=512,512 --screenshot=docs/icon.png docs/icon.svg`.
+The README displays the wide shield in `docs/icon-source.webp` at 475×207 pixels.
+“World of Warcraft” sits above “Druids Forever” on dark, battle-worn iron.
+The Horde crest and Alliance lion reference
+[Blizzard's World of Warcraft artwork](https://worldofwarcraft.blizzard.com/game/races).
+
+For a square project avatar on CurseForge or Wago, use `docs/icon.png` (512×512).
+The transparent space above and below the shield keeps both crests in view.
+The addon folder remains `ForeverDruid` and the TOC controls the in-game icon.
+
+To rebuild the square PNG, run ImageMagick 7 from the repository root.
+
+```sh
+magick docs/icon-source.webp -filter Lanczos -resize 512x512 -background none -gravity center -extent 512x512 -strip PNG32:docs/icon.png
+```
 
 ## Screenshots
 
