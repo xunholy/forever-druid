@@ -55,6 +55,10 @@ def weights(data, metric):
 
 def summarize(lines, player, layout, buff=None):
     """Read one fight only. Use names locally and return numeric fields only."""
+    if layout not in {"classic", "modern", "advanced"} or not player.strip():
+        raise ValueError("Specify a log layout and an exact character name or GUID")
+    if buff is not None and not 0 < buff <= 100000000:
+        raise ValueError("Expected a positive aura spell ID")
     start = last = active = None
     taken = dealt = swings = dodges = misses = crits = rage = uptime = 0
     events = skipped = days = 0
@@ -64,9 +68,6 @@ def summarize(lines, player, layout, buff=None):
             continue
         h, m, sec, text = match.groups()
         now = int(h) * 3600 + int(m) * 60 + float(sec) + days * 86400
-        if last is not None and now < last - 43200:
-            days += 1
-            now += 86400
         row = next(csv.reader([text]))
         if len(row) < 9:
             continue
@@ -77,12 +78,20 @@ def summarize(lines, player, layout, buff=None):
         src, dst = player in row[1:3], player in row[5:7]
         if not src and not dst:
             continue
+        if last is not None and now < last - 43200:
+            days += 1
+            now += 86400
+        if last is not None and now < last:
+            raise ValueError("Out-of-order events. Use one chronological fight excerpt")
         if kind in DAMAGE:
             pos = 9 if kind == "SWING_DAMAGE" else 10 if kind == "ENVIRONMENTAL_DAMAGE" else 12
             pos += 19 if layout == "advanced" else 0
             # Modern files add rawAmount after the effective amount. Ignore *_LANDED mirrors.
             critical = pos + (6 if layout == "classic" else 7)
-            if len(row) <= critical or row[critical] not in ("nil", "1", "0", "true", "false"):
+            # Critical is followed by glancing, crushing and optionally off-hand.
+            # The wrong layout can otherwise read the absorbed amount as a crit flag.
+            if (len(row) not in (critical + 3, critical + 4)
+                    or row[critical] not in ("nil", "1", "0", "true", "false")):
                 skipped += 1
                 continue
             amount = max(0, int(row[pos]))
@@ -97,10 +106,17 @@ def summarize(lines, player, layout, buff=None):
             swings += 1
             dodges += row[9] == "DODGE"
             misses += row[9] == "MISS"
-        elif kind.endswith("ENERGIZE") and dst and len(row) >= 14:
-            resource = 13 if layout == "classic" else 14
-            if len(row) > resource and row[resource] == "1":
-                rage += max(0, number(float(row[12])))
+        elif kind.endswith("ENERGIZE") and dst:
+            # Advanced logs insert the same 19 source/target fields before the
+            # resource suffix as before a spell's damage suffix.
+            pos = 31 if layout == "advanced" else 12
+            resource = pos + (1 if layout == "classic" else 2)
+            if not resource < len(row) <= resource + 2:
+                skipped += 1
+                continue
+            if row[resource] != "1":
+                continue
+            rage += max(0, number(float(row[pos])))
         elif buff and dst and kind.startswith("SPELL_AURA_") and row[9:10] == [str(buff)]:
             if kind == "SPELL_AURA_REMOVED":
                 if active is not None:
@@ -113,10 +129,10 @@ def summarize(lines, player, layout, buff=None):
         start = now if start is None else start
         last = now
         events += 1
+    if skipped:
+        raise ValueError(f"{skipped} unreadable records. Verify --layout before calibrating")
     if start is None or last <= start or last - start > 86400 or events < 2:
         raise ValueError("Use a single fight with matching player GUID or exact name and log layout")
-    if skipped:
-        raise ValueError(f"{skipped} unreadable damage records. Verify --layout before calibrating")
     seconds = last - start
     values = {"seconds": seconds, "dtps": taken / seconds, "dps": dealt / seconds}
     if swings:

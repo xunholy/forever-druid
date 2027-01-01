@@ -28,6 +28,44 @@ end
 local utility = { [1301005] = true, [1301249] = true, [1300999] = true, [1301247] = true,
 	[1301006] = true, [1301250] = true, [1300975] = true, [1301242] = true, [23218] = true, [1302708] = true }
 
+-- Conditional stats never enter a permanent sheet total or a verification delta.
+local conditional = {
+	[1301075] = { "demon", 36, 0 }, [1301073] = { "demon", 0, 21 },
+	[1292025] = { "humanoid", 15, 0 }, [1298478] = { "humanoid", 30, 0 },
+}
+local function AddTarget(pair, mob, ap, spell, sign)
+	if pair.mob ~= mob then return end
+	pair.versusAP = pair.versusAP + sign * ap
+	pair.versusSpell = pair.versusSpell + sign * spell
+end
+
+-- Gather the bonuses of the current set once so the model uses the same target
+-- for its baseline and the proposed loadout, even after changing encounter.
+function G.TargetBonuses(links)
+	local totals, counts = {}, {}
+	local function Include(mob, ap, spell)
+		totals[mob] = (totals[mob] or 0) + ap
+		totals[mob .. "Spell"] = (totals[mob .. "Spell"] or 0) + spell
+	end
+	for _, link in pairs(links) do
+		local item = G.Item(link)
+		if item then
+			for _, row in ipairs(G.versus[item.id] or {}) do
+				local raw = G.DecodeStats(row[2])
+				Include(row[1], raw.ap, raw.spellDamage)
+			end
+			if item.set and G.sets[item.set] then counts[item.set] = (counts[item.set] or 0) + 1 end
+		end
+	end
+	for id, n in pairs(counts) do
+		for _, row in ipairs(G.sets[id][2]) do
+			local bonus = conditional[row[2]]
+			if bonus and n >= row[1] then Include(bonus[1], bonus[2], bonus[3]) end
+		end
+	end
+	return totals
+end
+
 local function SetChange(pair, s, set, delta)
 	if set == 0 or delta == 0 then return end
 	local n = 0
@@ -50,13 +88,10 @@ local function SetChange(pair, s, set, delta)
 		if was ~= now then
 			local raw = now and pair.raw or pair.old
 			local bonus = bonuses[spell]
-			local mob = G.Encounter(pair.profile).mob
-			if spell == 1301075 or spell == 1301073 then
-				bonus = mob == "demon" and (spell == 1301075 and { ap = 36 } or { spellDamage = 21 }) or {}
-			elseif spell == 1292025 or spell == 1298478 then
-				bonus = mob == "humanoid" and { ap = spell == 1292025 and 15 or 30 } or {}
-			end
-			if bonus then
+			local target = conditional[spell]
+			if target then
+				AddTarget(pair, target[1], target[2], target[3], now and 1 or -1)
+			elseif bonus then
 				for key, v in pairs(bonus) do raw[key] = raw[key] + v end
 			elseif not utility[spell] then
 				pair.flags.conditional = L["Conditional set effect excluded from score"]
@@ -104,6 +139,8 @@ local function Account(pair, row, sign)
 		return
 	elseif row[1] == 1291097 then
 		stats.shield = 450
+	elseif row[1] == 1287840 then
+		stats.spellHitBonus = 7
 	elseif row[1] == 1318944 then
 		stats.critBonus = 5
 	end
@@ -134,6 +171,13 @@ local function Inspect(pair, item, sign)
 	if item.pending or item.unknown then flags.partial = L["Some item stats are unavailable"] end
 	if item.slot == 16 and item.raw.dps == 0 then flags.weapon = L["Weapon DPS unavailable"] end
 	if item.tableDps then pair.notes[#pair.notes + 1] = L["Using Forever weapon table DPS"] end
+	for _, row in ipairs(G.versus[item.id] or {}) do
+		local raw = G.DecodeStats(row[2])
+		AddTarget(pair, row[1], raw.ap, raw.spellDamage, sign)
+		if pair.mob == "unknown" then
+			pair.flags.target = L["Choose a creature type with /fd gear scenario mob=..."]
+		end
+	end
 	local effect = G.Character().effects[item.id]
 	if effect then
 		local key = effect.key
@@ -158,12 +202,16 @@ end
 
 function G.Pair(s, add, remove, profile)
 	local pair = { raw = G.Empty(), old = G.Empty(), flags = {}, effects = {}, sets = {}, notes = {}, profile = profile, idol = 0 }
+	pair.versusAP, pair.versusSpell, pair.mob = 0, 0, G.Encounter(profile).mob or "unknown"
 	local db = G.Character()
 	local sample = db.measured and db.measured[profile]
 	if sample and sample.values.proc and sample.source == G.Fingerprint(s, profile) then pair.sample = sample.values end
 	for _, item in ipairs(add) do Inspect(pair, item, 1) end
 	for _, item in ipairs(remove) do Inspect(pair, item, -1) end
 	for set, delta in pairs(pair.sets) do SetChange(pair, s, set, delta) end
+	if pair.versusAP ~= 0 or pair.versusSpell ~= 0 then
+		pair.notes[#pair.notes + 1] = (L["Against %s / AP %+.0f / spell damage %+.0f"]):format(pair.mob, pair.versusAP, pair.versusSpell)
+	end
 	return pair
 end
 

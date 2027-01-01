@@ -9,7 +9,7 @@ local G, L = ns.gear, ns.L
 function G.Fingerprint(s, profile)
 	local parts = { s.build, s.level, s.form, s.talents, G.OffsetFor(profile), tostring(ns.db.gear.equalEnchants) }
 	local e = G.Encounter(profile)
-	for _, key in ipairs({ "name", "targets", "school", "hit", "swing", "magic", "armor", "duration", "bleed", "splash", "piercing" }) do
+	for _, key in ipairs({ "name", "targets", "mob", "school", "hit", "peak", "crush", "swing", "magic", "armor", "duration", "bleed", "splash", "piercing" }) do
 		parts[#parts + 1] = tostring(e[key])
 	end
 	for _, stat in ipairs({ "defense", "hit", "exp", "skill", "crit", "armor", "hp", "dodge", "ap", "haste",
@@ -164,6 +164,7 @@ function G.Dashboard(s, profile)
 		end
 	elseif profile == "healer" or profile == "balance" then
 		Casting(rows, profile)
+		if profile == "balance" then rows[#rows + 1] = Meter("Spell hit", s.spellHit, c.spellHit, true) end
 	end
 	if G.Profile() == "classic" then
 		rows[#rows + 1] = L["Preview only. Choose a role with /fd gear help to change tooltips."]
@@ -215,6 +216,7 @@ local function Help()
 	ns.Print(L["/fd gear [bear|dungeon|threat|health|cat|hybrid|healer|balance|pvp|auto|classic]"])
 	ns.Print(L["/fd gear optimize, stop, bis [slot] [phase], enchant [slot] [phase], compare <role>"])
 	ns.Print(L["/fd gear encounter [auto|raid|onyxia|umbrinoth|physical|magic|trash|farm|adds]"])
+	ns.Print(L["/fd gear scenario mob=demon hit=5000 peak=5500 crush=15. Use scenario clear to reset."])
 	ns.Print(L["/fd gear minimum hp=8000 hit=6, scenario hit=5000 swing=3, model, check, history, record on|off"])
 	ns.Print(L["/fd gear import, measure, phase 1|2, talents, priorities, loot on|off. Use clear to reset numeric inputs."])
 	ns.Print(L["/fd gear [fire|nature|frost|shadow|arcane] for Bear resistance sets"])

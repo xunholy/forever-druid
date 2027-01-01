@@ -52,7 +52,7 @@ local RAW = {
 	pierce = { "ITEM_MOD_SPELL_PENETRATION_SHORT" },
 	hp5 = { "ITEM_MOD_HEALTH_REGENERATION_SHORT" },
 	flatArmor = {}, flatDamage = {}, naturePower = {}, arcanePower = {},
-	hitBonus = {}, critBonus = {}, spellCritBonus = {}, hasteBonus = {}, dodgeBonus = {},
+	hitBonus = {}, spellHitBonus = {}, critBonus = {}, spellCritBonus = {}, hasteBonus = {}, dodgeBonus = {},
 	weaponDamage = {},
 	skill = { "ITEM_MOD_FERAL_COMBAT_SKILL_SHORT" },
 	fire = { "RESISTANCE2_NAME" }, nature = { "RESISTANCE3_NAME" },
@@ -151,6 +151,19 @@ end
 
 -- Inventory subclasses for maces, two-handed maces, staves, fists and daggers.
 local druidWeapon = { [4] = true, [5] = true, [10] = true, [13] = true, [15] = true }
+-- Flat percentages granted by an equip spell can be absent from GetItemStats.
+-- Prefer a reported skill or rating and avoid applying an enchant twice.
+local function Supplement(raw, fields)
+	if not fields:find("Bonus=") and not fields:find("skill=") and not fields:find("flatDamage=") then return end
+	local data = G.DecodeStats(fields)
+	for _, key in ipairs({ "crit", "spellCrit", "haste", "dodge" }) do
+		local bonus = key .. "Bonus"
+		if raw[key] == 0 then raw[bonus] = raw[bonus] + data[bonus] end
+	end
+	if raw.skill == 0 then raw.skill = data.skill end
+	if raw.flatDamage == 0 then raw.flatDamage = data.flatDamage end
+end
+
 function G.Item(link)
 	if ns.IsSecret(link) or type(link) ~= "string" then
 		return nil
@@ -196,6 +209,7 @@ function G.Item(link)
 	end
 	local rec = G.Record(id)
 	if rec then
+		Supplement(raw, rec.stats)
 		if item.set == 0 then
 			item.set = rec.set
 		end
@@ -216,6 +230,7 @@ function G.Item(link)
 		for _, e in ipairs(G.enchants) do
 			if e[1] == item.enchant then
 				raw.weaponDamage, item.enchantEffects = e[7], e[8]
+				Supplement(raw, e[6])
 				break
 			end
 		end
@@ -278,7 +293,7 @@ function G.ManaPerInt()
 end
 
 -- Preserve each raw stat when a client conversion is hidden.
-function G.Values(r)
+function G.Values(r, intellectMultiplier)
 	if not r then
 		return nil
 	end
@@ -322,11 +337,12 @@ function G.Values(r)
 	end
 
 	local manaPerInt = G.ManaPerInt()
-	v.mana = r.int * manaPerInt + r.mana
-	local intCrit = FromStat(GetSpellCritChanceFromStat, STAT_INT, r.int, 100)
+	local intellect = r.int * (intellectMultiplier or 1)
+	v.mana = intellect * manaPerInt + r.mana
+	local intCrit = FromStat(GetSpellCritChanceFromStat, STAT_INT, intellect, 100)
 	local spellCritFromRating = FromRating("spellCrit", r.spellCrit)
 	v.spellCritPct = Sum(intCrit, spellCritFromRating, r.spellCritBonus)
-	v.spellHitPct = Sum(FromRating("spellHit", r.spellHit), r.hitBonus)
+	v.spellHitPct = Sum(FromRating("spellHit", r.spellHit), r.hitBonus, r.spellHitBonus)
 
 	v.healing, v.spellDamage, v.mp5, v.spi = r.healing, r.spellDamage, r.mp5, r.spi
 
@@ -387,16 +403,16 @@ function G.Inventory()
 	return links
 end
 
-function G.Swaps(item, links)
+function G.Swaps(item, links, spare)
 	local result, slot = {}, item.slot
 	if not slot or not links then
 		return result
 	end
 	for _, index in ipairs({ slot, TWIN[slot] }) do
 		local old = links[index]
-		if old == item.link then
-			return {}
-		end
+		-- Hovering an equipped link carries no evidence of a second physical copy.
+		-- Only bag scans and actual loot candidates establish a spare.
+		if old == item.link and not spare then return {} end
 		local swap = { slot = index, old = {}, raw = G.Empty() }
 		local function Remove(link)
 			if link then
@@ -418,7 +434,9 @@ function G.Swaps(item, links)
 				swap.needsMain = true
 			end
 		end
-		result[#result + 1] = swap
+		-- A second physical copy of the same ring/trinket can still replace its
+		-- other slot, subject to the final unique-equipped check.
+		if old ~= item.link then result[#result + 1] = swap end
 	end
 	return result
 end

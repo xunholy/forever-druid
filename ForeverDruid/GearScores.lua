@@ -7,9 +7,9 @@ local function Clamp(n) return min(1, max(0, n)) end
 
 -- Swing baselines from WoWSims Forever. Spell cadence, bleed uptime and cleave are editable scenarios.
 G.scenarios = {
-	raid = { hit = 5085, swing = 3, targets = 1, magic = 0, school = "fire" },
-	onyxia = { hit = 4642, swing = 2.5, targets = 1, magic = 300, school = "fire", mob = "dragonkin" },
-	umbrinoth = { hit = 4079, swing = 2, targets = 1, magic = 344, school = "fire", splash = 2418, mob = "demon" },
+	raid = { targets = 1, magic = 0, school = "fire" },
+	onyxia = { targets = 1, magic = 300, school = "fire" },
+	umbrinoth = { targets = 1, magic = 344, school = "fire", splash = 2418 },
 	trash = { hit = 1450, swing = 2, targets = 4, magic = 70, school = "nature", mob = "humanoid" },
 	magic = { hit = 1800, swing = 2.5, targets = 1, magic = 900, school = "shadow" },
 	physical = { hit = 6200, swing = 2.5, targets = 1, magic = 0, school = "fire" },
@@ -28,10 +28,13 @@ function G.Encounter(profile)
 	if name == "auto" then
 		name = school and "magic" or profile == "dungeon" and "trash" or "raid"
 	end
-	local result = { duration = 180, armor = 3731, bleed = 100, splash = 0, piercing = 0, name = name }
+	local result = { mob = "unknown", duration = 180, armor = 3731, bleed = 100, splash = 0, piercing = 0, name = name }
 	for k, v in pairs(G.scenarios[name]) do result[k] = v end
+	for k, v in pairs(G.bossSwings[name] or {}) do result[k] = v end
 	result.school = school or result.school
 	for k, v in pairs(db.scenario or {}) do result[k] = v end
+	if db.scenario and db.scenario.hit then result.peak = db.scenario.peak or result.hit end
+	result.peak = max(result.hit, result.peak or result.hit)
 	return result
 end
 
@@ -59,8 +62,7 @@ local function Survival(s, d, e, offset, a)
 	local miss, crit = G.DefenseTable(s.defense + (d.defense or 0), level)
 	local avoid = Clamp((max(0, s.dodge + (d.dodge or 0) - offset * 0.2) + miss) / 100)
 	crit = min(1 - avoid, crit / 100)
-	local diff = level * 5 - min(s.defense + (d.defense or 0), 5 * s.level)
-	local crush = diff >= 15 and min(1 - avoid - crit, (2 * diff - 15) / 100) or 0
+	local crush = offset >= 3 and min(1 - avoid - crit, (e.crush or 15) / 100) or 0
 	local function Magic(school)
 		local resist = (s[school] or 0) + (d[school] or 0) - e.piercing
 		return 1 - 0.75 * Clamp(resist / (5 * level))
@@ -73,11 +75,18 @@ local function Survival(s, d, e, offset, a)
 	a.magicEH = hp / fraction
 	a.dtps = a.physical + a.magic
 	a.ttd = hp / max(1, a.dtps)
-	a.burst = 2 * e.hit * (1 - dr) * (crit > 0 and 2 or crush > 0 and 1.5 or 1) + e.magic * 2 * fraction
+	a.burst = 2 * e.peak * (1 - dr) * (crit > 0 and 2 or crush > 0 and 1.5 or 1) + e.magic * 2 * fraction
 		+ e.splash * Magic("shadow")
 	a.margin = hp - a.burst
 	a.blended = hp * (e.hit * e.targets / e.swing + e.magic) / max(1, physical + a.magic)
 	a.toughness = hp / (1 - dr)
+end
+
+-- EV-0041 rounds the endpoints of the form's damage range before adding
+-- attack power and flat weapon damage. Empty weapon slots use base damage 1.
+local function Paw(dps, speed)
+	local mean = dps * speed
+	return (max(1, math.floor(mean * 0.8)) + max(1, math.floor(mean * 1.2 + 0.5))) / 2
 end
 
 local function Attacks(s, d, a, e, offset)
@@ -91,11 +100,11 @@ local function Attacks(s, d, a, e, offset)
 	local behind, front = Clamp(1 - avoid), Clamp(1 - avoid - max(0, c.parry - exp) / 100)
 	local haste = max(0.1, 1 + ((s.haste or 0) + (d.haste or 0)) / 100)
 	local armor = max(0, e.armor - (s.penetration or 0) - (d.penetration or 0))
-	local physical = (400 + 85 * s.level) / (armor + 400 + 85 * s.level) * (1 + 0.02 * T("naturalist"))
+	local physical = max(0.25, (400 + 85 * s.level) / (armor + 400 + 85 * s.level)) * (1 + 0.02 * T("naturalist"))
 	local weapon = max(0, (s.weapon or 0) + (d.dps or 0))
 	local flat = (s.flat or 0) + (d.weaponDamage or 0) + (d.raw and d.raw.flatDamage or 0)
-	local base = weapon + max(0, s.ap + (d.bear or 0)) / 14
-	local paw = base * 2.5 + flat
+	local ap = s.ap + (s.versus and s.versus[e.mob] or 0)
+	local paw = Paw(weapon, 2.5) + max(0, ap + (d.targetBear or 0)) * 2.5 / 14 + flat
 	local fury, rt = 1 + 0.05 * T("savageFury"), 1 + 0.03 * T("rendAndTear") * e.bleed / 100
 	local special = 1 + crit * (1 + 0.1 * T("naturalInstinct"))
 	local glance = c.glance / 100
@@ -109,7 +118,7 @@ local function Attacks(s, d, a, e, offset)
 	local scale = 2.15 * physical
 	local ability = scale * rt * special * land
 	a.maul = (paw + 128) * ability * fury * 1.2
-	a.swipe = (83 + 0.03 * (s.ap + (d.bear or 0))) * ability * fury * (1 + 0.10 * T("feralInstinct")) * 1.75
+	a.swipe = (83 + 0.03 * (ap + (d.targetBear or 0))) * ability * fury * (1 + 0.10 * T("feralInstinct")) * 1.75
 	a.bite = T("primalBite") > 0 and (paw + 77) * ability * 2.1 or 0
 	a.lacerate = T("lacerate") > 0 and paw * ability * 1.5 or 0
 	local dot = T("lacerate") > 0 and 15 * 5 / 3 * 2.3 * 2.15 * rt * special * (1 + 0.02 * T("genesis"))
@@ -117,7 +126,7 @@ local function Attacks(s, d, a, e, offset)
 	local swing = haste / 2.5
 	a.white = paw * scale * White(front, c.block / 100)
 	a.land = front * 100
-	-- A stationary, fully stacked 60s window. Reserve globals for Bite and maintaining Lacerate.
+	-- Stationary steady state at five stacks. Reserve globals for Bite and maintaining Lacerate.
 	local biteRate = a.bite > 0 and 1 / 6 or 0
 	local lacRate = a.lacerate > 0 and 1 / 12 or 0
 	local swipeRate = max(0, 1 / 1.5 - biteRate - lacRate)
@@ -125,22 +134,37 @@ local function Attacks(s, d, a, e, offset)
 	local gcdCost = (20 - T("ferocity")) * biteRate + max(0, 15 - T("shreddingAttacks")) * lacRate
 		+ (20 - T("ferocity") - idol) * swipeRate
 	local level = s.level + offset
-	local taken = e.hit * e.targets / e.swing * (1 - (a.avoid or 0) / 100)
-	local income = 1.5 * (taken + 2 * (a.magic or 0)) / (0.0091107836 * level ^ 2 + 3.225598133 * level + 4.2652911)
-	local dodges = max(0, (s.dodge or 0) + (d.dodge or 0) - offset * 0.2) / 100
-	income = income + dodges * 5 * T("naturalReaction") / 5 * e.targets / e.swing
-		+ 2.5 * T("bloodFrenzy") * crit * (swing + swipeRate * min(3, e.targets) + biteRate + lacRate) * front
-	local whiteRage = swing * 11.25 * (front + min(crit, max(0, front - glance)))
+	-- Incoming rage uses pre-armor damage after the attack-table outcome. The
+	-- simulator interpolates assumed reduction from 38% at 59 to 40% at 63.
+	local taken = e.hit * e.targets / e.swing * (1 + ((a.risk or 0) + 0.5 * (a.crush or 0) - (a.avoid or 0)) / 100)
+	local assumed = 0.38 + 0.02 * Clamp((level - 59) / 4)
+	local conversion = 0.0091107836 * level ^ 2 + 3.225598133 * level + 4.2652911
+	local incoming = 2.5 * (1 - assumed) * (taken + 2 * e.magic) / conversion
+	local dodges = Clamp(((s.dodge or 0) + (d.dodge or 0) - offset * 0.2) / 100)
+	local reaction = dodges * T("naturalReaction") * e.targets / e.swing
+	local whiteCrit = min(crit, max(0, front - glance - c.block / 100))
+	local whiteRage = swing * 11.25 * (front + whiteCrit)
 	local maulCost = swing * (15 - T("ferocity") - idol)
-	local queue = Clamp((income + whiteRage - gcdCost) / max(0.1, maulCost + whiteRage))
-	local uptime = Clamp((income + (1 - queue) * whiteRage - maulCost * queue) / max(0.1, gcdCost))
+	local queue, uptime, frenzy, income = 0, 1, 0, 0
+	-- Estimate crit-triggered income using the same queue share and globals we can afford.
+	for _ = 1, 5 do
+		local specials = swing * queue + uptime * (swipeRate * min(3, e.targets) + biteRate + lacRate)
+		frenzy = 2.5 * T("bloodFrenzy") * (specials * front * crit + swing * (1 - queue) * whiteCrit)
+		income = incoming + reaction + frenzy
+		queue = Clamp((income + whiteRage - gcdCost) / max(0.1, maulCost + whiteRage))
+		uptime = Clamp((income + (1 - queue) * whiteRage - maulCost * queue) / max(0.1, gcdCost))
+	end
 	a.rage = income + (1 - queue) * whiteRage
 	a.maulShare = queue * 100
 	a.whiteTPS, a.maulTPS = swing * a.white * (1 - queue), swing * a.maul * queue
 	a.swipeTPS, a.biteTPS = uptime * a.swipe * swipeRate * min(3, e.targets), uptime * a.bite * biteRate
 	a.lacerateTPS = uptime * (a.lacerate * lacRate + dot)
-	a.tps = a.whiteTPS + a.maulTPS + a.swipeTPS + a.biteTPS + a.lacerateTPS
-	local catPaw = weapon + max(0, s.ap + (d.cat or 0)) / 14 + flat
+	-- Only actually gained talent rage creates threat. Blood Frenzy is unscaled
+	-- (EV-0035). Approximate overflow by the share of total income we can spend.
+	local spent = maulCost * queue + gcdCost * uptime
+	a.rageTPS = 5 * (frenzy + 2.15 * reaction) * Clamp(spent / max(0.01, a.rage))
+	a.tps = a.whiteTPS + a.maulTPS + a.swipeTPS + a.biteTPS + a.lacerateTPS + a.rageTPS
+	local catPaw = Paw(weapon, 1) + max(0, ap + (d.targetCat or 0)) / 14 + flat
 	local shred = 2 * (catPaw + 80) * physical * behind * fury * rt * special
 	a.builder = shred * 10 / max(1, 60 - 6 * T("shreddingAttacks"))
 	a.catDps = catPaw * haste * physical * White(behind, 0) + a.builder
@@ -179,6 +203,7 @@ local function EffectValue(d, profile)
 	local v = G.Values(stats)
 	if profile == "healer" or profile == "balance" then
 		return (profile == "healer" and v.healing or v.spellDamage) / 10 + v.mp5 / 5 + (v.spellCritPct or 0)
+			+ (profile == "balance" and v.spellHitPct or 0)
 	end
 	local offense = extra * 100 + (profile == "cat" and v.cat or v.bear) / 20 + (v.critPct or 0) * 0.7 + (v.hastePct or 0)
 	local defense = ((v.health or 0) + shield + reduction * 2) / 100 + v.armor / 200 + (v.dodgePct or 0)
@@ -206,10 +231,8 @@ function G.Score(s, d, profile)
 		if profile == "healer" then
 			score = d.healing * (1 + 0.02 * (r.giftOfNature or 0)) / 10 + sustain + (d.spellCrit or 0) * 0.4 + (d.haste or 0)
 		else
-			local gap = G.OffsetFor(profile)
-			local cap = gap == 3 and 17 or 4 + gap
-			local hit = min(cap, a.spellHit or 0) - min(cap, s.spellHit or 0)
-			score = (d.damage + 0.5 * (d.raw.arcanePower + d.raw.naturePower)) / 10 + throughput + sustain * 0.4 + hit
+			local hit = d.useSpellHit or 0
+			score = (d.targetDamage + 0.5 * (d.raw.arcanePower + d.raw.naturePower)) / 10 + throughput + sustain * 0.4 + hit
 		end
 	elseif profile == "pvp" then
 		score = hp * 0.6 + (d.armor or 0) / 350 + (d.cat or 0) / 30 + (d.crit or 0) + (d.dodge or 0)

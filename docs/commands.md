@@ -83,7 +83,7 @@ Open the [comparison guide](gear-advisor.md) for the role list, formulas and wei
 | `/fd gear priorities` | See what individual stat increases buy on your current gear |
 | `/fd gear talents` | Inspect active ranks and the simulator talent string |
 | `/fd gear encounter onyxia` | Load a fight preset. Use `encounter` to list choices or `encounter auto` to reset |
-| `/fd gear scenario hit=5000 swing=3` | Customize the current fight. Remove overrides with `scenario clear` |
+| `/fd gear scenario hit=5000 swing=3` | Set average swing damage and timing. Optional fields include `peak=5500 crush=15 mob=demon`. Use `scenario clear` to reset |
 | `/fd gear model` | Inspect damage, unhealed time, burst, ability threat and rage estimates |
 | `/fd gear minimum hp=8000 hit=6` | Require totals for this role. Use `minimum` to view and `minimum clear` to reset |
 | `/fd gear scan` | Rank single-item upgrades from the backpack and four regular bags |

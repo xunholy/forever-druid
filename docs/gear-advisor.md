@@ -49,7 +49,7 @@ The estimated ordinary incoming melee crit chance rises by 0.04 percentage point
 **Priorities** (`/fd gear priorities`) changes one stat at a time against the current sheet.
 Each row shows its increment. Compare equivalent amounts when deciding between two items.
 The default level 60 feral score blends percentage changes in the outcomes below.
-These are editable through personal stat weights and are estimates chosen for different goals.
+These proportions are defaults chosen for different goals. A personal EP scale replaces the blended score.
 A positive point is a preference, not a promised percentage increase in DPS.
 
 | Role | Mixed EH | Unhealed survival time | Bear threat | Cat damage |
@@ -79,13 +79,17 @@ give more weight to the raw changes and character sheet.
 `/fd gear encounter auto` uses `raid` by default, `trash` for dungeons and `magic` for
 resistance roles. Choosing another preset clears scenario overrides. Enemy level difference
 comes from Settings. Values below are planning inputs. Normal swings are pre-mitigation.
-The magic column is raw damage **per second** across the pull.
+The first three presets use the simulator's tuned attack power, base swing damage and
+damage spread. The columns show the mean and peak damage of a normal hit before armor.
+Average incoming damage uses the mean. The two-hit burst check uses the peak.
+The magic column is an assumed raw damage rate **per second** across the pull.
+Special attacks, boss phase transitions and parry haste are outside this simple model.
 
-| Preset | Targets | Swing damage | Seconds per swing | Magic |
+| Preset | Targets | Mean / peak swing | Seconds per swing | Magic |
 |---|---:|---:|---:|---|
-| `raid` | 1 | 5,085 | 3 | 0 |
-| `onyxia` | 1 | 4,642 | 2.5 | 300 Fire |
-| `umbrinoth` | 1 | 4,079 | 2 | 344 Fire plus a 2,418 Shadow burst |
+| `raid` | 1 | 7,717 / 8,012 | 3 | 0 |
+| `onyxia` | 1 | 7,042 / 7,309 | 2.5 | 300 Fire |
+| `umbrinoth` | 1 | 5,954 / 5,954 | 2 | 344 Fire plus a 2,418 Shadow burst |
 | `physical` | 1 | 6,200 | 2.5 | 0 |
 | `magic` | 1 | 1,800 | 2.5 | 900 Shadow |
 | `trash` | 4 | 1,450 | 2 | 70 Nature |
@@ -93,7 +97,12 @@ The magic column is raw damage **per second** across the pull.
 | `adds` | 2 | 2,300 | 2.4 | 120 Arcane |
 
 Use `/fd gear scenario hit=5000 swing=2.5 magic=350 school=fire targets=2` to tune a preset.
-Here `hit` is enemy swing damage. Other inputs include enemy `armor` (3,731),
+Here `hit` sets both mean and peak unless a custom `peak` is set. The peak is at least
+the mean. For a non-crushing enemy use `crush=0`. For a particular creature type use
+`/fd gear scenario mob=demon`. The other choices are `beast`, `dragonkin`, `elemental`,
+`giant`, `humanoid`, `mechanical`, `undead` and `unknown`. Conditional AP and spell
+damage count against matching enemies and stay off the permanent sheet.
+Other inputs include enemy `armor` (3,731),
 `duration` in seconds (180), `bleed` uptime (100%), resistance `piercing` (0) and
 one Shadow `splash` for the burst calculation (0 except Umbrinoth).
 Use `/fd gear scenario clear` to return to the preset.
@@ -130,8 +139,8 @@ Use an inventory slot number or `head`, `neck`, `shoulder`, `back`, `chest`, `wr
 `relic`. With a slot selected, the list shows up to eight alternatives. With no slot,
 it shows up to two per slot. Use **Previous** and **Next** for longer lists.
 
-The offline catalogue contains 2,671 selected pieces of Forever equipment, including
-58 sets and 355 items with effect records. It uses the default variant and skips variable
+The offline catalogue contains 2,662 selected pieces of Forever equipment, including
+58 sets and 352 items with effect records. It uses the default variant and skips variable
 rolls and area-dependent items in the shopping list. It filters by level and known faction
 restrictions. The source and phase are from a pinned database. Your realm's availability,
 specific rolls and character eligibility may differ. A catalogue entry alone does not
@@ -172,10 +181,10 @@ points. Relative changes in outcomes like time to die and DPS are percentages.
 | Health and AP | Client HP per Stamina with 4% more Stamina per Heart of the Wild rank for Bear. Strength adds 2 AP with 2% more Strength per rank for Cat. Cat gains 1 AP per Agility. |
 | Defense | Each point changes dodge, miss and incoming crit risk by 0.04 points until capped. Equal-skill base miss and crit are 5%. Defense can still improve avoidance and armor beyond crit immunity. |
 | Physical EH | HP divided by the fraction left after the client's armor reduction, capped at 75%. Excludes avoidance, bleeds, magic, healing and cooldowns. |
-| Incoming damage | Average physical damage includes avoidance, crits and crushing swings. Crushing uses base skill capped at five times player level. Magic uses an average resistance reduction capped at 75%. Mixed EH weights health by physical and magic shares before avoidance. |
+| Incoming damage | Average physical damage includes avoidance, crits and crushing swings. The default crush chance is 15% at a three-level disadvantage and zero below that. Avoidance and crits can push crushing blows off the table. Magic uses an average resistance reduction capped at 75%. Mixed EH weights health by physical and magic shares before avoidance. |
 | Unhealed time and burst | HP divided by expected damage per second (DTPS). Burst margin subtracts two high physical swings, two seconds of average magic and any Shadow splash. Overlapping attacks, binary spells and actual mechanics can differ. |
 | Outgoing attacks | Enemy skill versus Feral skill sets miss and dodge. Frontal attacks also face parry and block. White crit estimates include glancing and assume 1.8 extra points of aura suppression versus bosses. |
-| Bear threat | A stationary, steady-state model with max-rank abilities, five Lacerate stacks when talented, Primal Bite on cooldown, Swipe on available globals up to three targets and rage-limited Maul queues. It estimates white, Maul, Swipe, Bite and Lacerate TPS separately. |
+| Bear threat | A stationary, steady-state model with max-rank abilities, five Lacerate stacks when talented, Primal Bite on cooldown, Swipe on available globals up to three targets and rage-limited Maul queues. The breakdown includes white swings, Maul, Swipe, Bite, Lacerate and estimated threat from Blood Frenzy and Natural Reaction rage. Overflow is estimated from spending. |
 | Cat pressure | Rear white attacks plus Shred at steady energy regeneration. Includes talent and weapon changes. Finishers, shifting, movement and a full rotation require simulation. |
 
 ## WoWSims, measurements and history
@@ -187,7 +196,7 @@ empty slots and talent ranks. Check your buffs, rotation, position and fight in 
 
 Choose **Import EP** (`/fd gear import`) and paste the Druid scale from **Export → Pawn EP**.
 The advisor interprets the simulator's shown Hit, Crit, Haste, Dodge and Expertise coefficients
-per percentage point. It clips excess melee accuracy for PvE. The optional local converter
+per percentage point. It clips excess melee accuracy for PvE and caps Balance spell Hit at 17% against a target three levels higher. The optional local converter
 also accepts a WoWSims StatWeightsResult JSON file and converts stored EP into those units.
 
 ```sh
@@ -197,7 +206,7 @@ python3 scripts/gear-import.py fight.txt --player Player-123-ABC --layout advanc
 
 For the second command, use one fight excerpt with the exact local GUID or name.
 Choose `classic`, `modern` or `advanced` to match the damage record layout.
-The helper prints a numeric summary. It never uploads the log. Check that the elapsed time,
+The advanced layout expects a 19-field block on damage and energize events. The helper prints a numeric summary. It never uploads the log. Check that the elapsed time,
 damage and swing counts make sense. It uses the first and last matching events, omits duplicate
 landed mirrors and counts explicitly logged rage gains. Missing events can bias the numbers.
 Threat cannot be recovered from damage alone. Supply a known TPS separately if available.
@@ -237,7 +246,8 @@ and WoWSims Forever's [melee tables](https://github.com/wowsims/forever/blob/e8b
 [feral talents](https://github.com/wowsims/forever/blob/e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb/sim/druid/talents_feral_combat.go),
 [spell and rank data](https://github.com/wowsims/forever/blob/e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb/sim/core/spelldata/spells_auto_gen.go),
 [trinket rules](https://github.com/wowsims/forever/blob/e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb/sim/common/forever/items_trinkets.go)
-and [equipment database](https://github.com/wowsims/forever/tree/e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb/assets/database).
+and [equipment and encounter database](https://github.com/wowsims/forever/tree/e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb/assets/database).
+The [validation checklist](gear-validation.md) maps each feature to automated coverage and live checks.
 
 For a live check, compare one known swap with identical buffs, test both ring and hand slots,
 cross a set threshold and inspect a trinket. Verify the actual ratings, armor and weapon DPS.

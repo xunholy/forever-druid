@@ -333,7 +333,6 @@ ns.gear.ReadCatalog([[
 11839|1|1|50|0|0|0|0|0|0|0|0|Chief Architect's Monocle|Blackrock Depths / Fineous Darkvire|armor=64,hit=10,int=24,spellHit=10,spi=3,sta=10
 11841|7|1|50|0|0|0|0|0|0|0|0|Senior Designer's Pantaloons|Blackrock Depths / Fineous Darkvire or Blackrock Depths / General Angerforge|armor=69,healing=37,int=7,spellDamage=12,spi=18,sta=8
 11862|11|1|0|0|0|0|0|0|0|0|0|White Bone Band|Orgrimmar / Bone-Bladed Weapons|ap=24
-11863|16|1|0|3|0|31.1011|0|0|0|0|0|White Bone Shredder|Orgrimmar / Bone-Bladed Weapons|agi=7,str=4
 11865|8|1|0|0|0|0|0|0|0|0|0|Rancor Boots|Blackrock Depths / Ribbly Screwspigot|agi=9,armor=47,int=8,sta=10
 11866|6|1|0|0|0|0|0|0|0|0|0|Nagmara's Whipping Belt|Blackrock Depths / The Love Potion|armor=89,defense=9,sta=14,str=8
 11868|11|1|0|0|0|0|0|0|0|0|0|Choking Band|Burning Steppes / Ogre Head On A Stick = Party|spi=13
@@ -565,7 +564,6 @@ ns.gear.ReadCatalog([[
 13395|10|1|55|0|0|0|0|0|0|0|0|Skul's Fingerbone Claws|Stratholme / Skul|ap=42,armor=106,int=5,sta=10
 13397|15|1|57|0|0|0|0|0|0|0|0|Stoneskin Gargoyle Cape|Stratholme / Stonespine|agi=8,armor=44,bonusArmor=50,sta=14,str=7
 13398|8|1|57|0|0|0|0|0|0|0|0|Boots of the Shrieker|Scholomance / Darkmaster Gandling|armor=120,healing=12,int=10,pierce=2,shadow=10,spellDamage=12,sta=10
-13399|16|1|57|3|0|40.8389|0|0|0|0|0|Gargoyle Shredder Talons|Stratholme / Stonespine|
 13401|16|1|55|2|0|39.5548|0|0|0|0|0|The Cruel Hand of Timmy|Stratholme / Timmy the Cruel|
 13403|6|1|55|0|0|0|0|0|0|0|0|Grimgore Noose|Stratholme / Timmy the Cruel|armor=48,healing=11,int=18,spellDamage=4,spi=10,sta=9
 13404|1|1|52|0|0|0|0|0|0|0|0|Mask of the Unforgiven|Stratholme / The Unforgiven|armor=132,crit=14,defense=6,hit=20,spellCrit=14,spellHit=20,sta=13
@@ -607,9 +605,9 @@ ns.gear.ReadCatalog([[
 13961|3|1|0|0|0|0|0|0|0|0|0|Halycon's Muzzle|Blackrock Spire / Warlord's Command or Blackrock Spire / Maxwell's Mission|arcane=5,armor=127,healing=15,int=19,spellDamage=15
 13962|6|1|0|0|0|0|0|0|0|0|0|Vosh'gajin's Strand|Blackrock Spire / Warlord's Command or Blackrock Spire / Maxwell's Mission|armor=95,crit=14,defense=6,dodge=12,spellCrit=14,sta=6
 13964|16|1|57|1|0|27.2259|0|0|0|0|0|Witchblade|Scholomance / Darkmaster Gandling|healing=72,int=8,pierce=4,spellDamage=72
-13965|13|1|0|0|0|0|0|0|1|0|0|Blackhand's Breadth|Blackrock Spire / For The Horde! or Blackrock Spire / General Drakkisath's Demise|
+13965|13|1|0|0|0|0|0|0|1|0|0|Blackhand's Breadth|Blackrock Spire / For The Horde! or Blackrock Spire / General Drakkisath's Demise|critBonus=1
 13966|13|1|0|0|0|0|0|0|1|0|0|Mark of Tyranny|Blackrock Spire / For The Horde! or Blackrock Spire / General Drakkisath's Demise|dodge=12
-13968|13|1|0|0|0|0|0|0|1|0|0|Eye of the Beast|Blackrock Spire / For The Horde! or Blackrock Spire / General Drakkisath's Demise|
+13968|13|1|0|0|0|0|0|0|1|0|0|Eye of the Beast|Blackrock Spire / For The Horde! or Blackrock Spire / General Drakkisath's Demise|spellCritBonus=1
 13984|16|1|0|2|0|41.4963|0|0|0|0|0|Darrowspike|Scholomance / The Lich, Ras Frostwhisper|
 13986|1|1|0|0|0|0|0|0|0|0|0|Crown of Caer Darrow|Scholomance / The Lich, Ras Frostwhisper|armor=73,frost=15,healing=15,int=15,spellDamage=5,spi=20,sta=8
 14022|13|1|0|0|0|0|0|0|0|0|0|Barov Peasant Caller|Western Plaguelands / The Last Barov|
@@ -803,4 +801,6 @@ ns.gear.ReadCatalog([[
 15085|5|1|56|0|0|0|0|0|0|0|0|Wicked Leather Armor|recipe 19098|agi=25,armor=156,sta=7
 15086|1|1|51|0|0|0|0|0|0|0|0|Wicked Leather Headband|recipe 19071|agi=16,armor=118,sta=16
 15087|7|1|53|0|0|0|0|0|0|0|0|Wicked Leather Pants|recipe 19083|agi=20,armor=131,sta=12
+15088|6|1|55|0|0|0|0|0|0|0|0|Wicked Leather Belt|recipe 19092|agi=14,armor=87,sta=13
+15090|5|1|57|0|0|0|0|0|0|0|0|Runic Leather Armor|recipe 19102|armor=158,healing=13,int=21,spellDamage=13
 ]])

@@ -23,7 +23,7 @@ local function Render()
 	results.body:SetText(table.concat(lines, "\n\n"))
 end
 
-function G.Results(title, rows)
+function G.Results(title, rows, search)
 	if G.Restricted() then return end
 	if not results then
 		results = ns.Window("ForeverDruidGearResults", L["Forever Druid - Comparisons"], 650, 475)
@@ -32,6 +32,7 @@ function G.Results(title, rows)
 		Button(results, "Dashboard", 510, 15, 120, function() results:Hide() G.Command("") end)
 	end
 	results.title, results.rows, page = title, {}, 1
+	results.search = search
 	for _, text in ipairs(rows) do
 		for line in text:gmatch("[^\n]+") do results.rows[#results.rows + 1] = line end
 	end
@@ -85,8 +86,9 @@ local function Model(s, profile)
 	local d = G.Project(s, G.Empty(), G.Empty(), G.OffsetFor(profile))
 	local m = G.Metrics(s, d, profile)
 	local rows = {
-		(L["%s / %d targets / %.0fs / enemy armor %.0f"]):format(e.name, e.targets, e.duration, e.armor),
-		(L["%.0f per swing every %.1fs / %s %.0f per second / bleed %.0f%%"]):format(e.hit, e.swing, e.school, e.magic, e.bleed),
+		(L["%s / %s / %d targets / %.0fs / enemy armor %.0f"]):format(e.name, e.mob, e.targets, e.duration, e.armor),
+		(L["Swing %.0f average / %.0f peak every %.1fs / %s %.0f per second / bleed %.0f%%"]):format(
+			e.hit, e.peak, e.swing, e.school, e.magic, e.bleed),
 	}
 	if m.dtps then
 		rows[#rows + 1] = (L["Physical %.1f + magic %.1f = %.1f DTPS / unhealed %.2fs"]):format(m.physical, m.magic, m.dtps, m.ttd)
@@ -97,8 +99,8 @@ local function Model(s, profile)
 	end
 	if s.level == 60 and m.tps and s.form == "bear" and s.weapon and s.weapon > 0 then
 		rows[#rows + 1] = (L["Sustained %.0f TPS across targets / %.2f rage per sec / %.0f%% Maul swings"]):format(m.tps, m.rage, m.maulShare)
-		rows[#rows + 1] = (L["TPS / white %.1f / Maul %.1f / Swipe %.1f / Bite %.1f / Lacerate %.1f"]):format(
-			m.whiteTPS, m.maulTPS, m.swipeTPS, m.biteTPS, m.lacerateTPS)
+		rows[#rows + 1] = (L["TPS / white %.1f / Maul %.1f / Swipe %.1f / Bite %.1f / Lacerate %.1f / rage %.1f"]):format(
+			m.whiteTPS, m.maulTPS, m.swipeTPS, m.biteTPS, m.lacerateTPS, m.rageTPS)
 		rows[#rows + 1] = (L["Threat per use / white %.0f / Maul %.0f / Swipe %.0f per target"]):format(m.white, m.maul, m.swipe)
 		rows[#rows + 1] = (L["Primal Bite %.0f / Lacerate hit at 5 stacks %.0f / land %.1f%%"]):format(m.bite, m.lacerate, m.land)
 	elseif s.level == 60 and m.catDps and s.form == "cat" and s.weapon and s.weapon > 0 then
@@ -302,6 +304,13 @@ function G.Refresh()
 		else panel:Hide() end
 	end)
 end
+-- A completed recommendation is only valid for the equipment and bags
+-- it inspected. History and saved-set views are deliberately snapshots.
+local function HideSearch()
+	if results and results.search then results:Hide() end
+end
+ns.Listen("FD_GEAR_DIRTY", HideSearch)
+ns.On("BAG_UPDATE_DELAYED", HideSearch)
 ns.Listen("FD_GEAR_DIRTY", G.Refresh)
 ns.On("PLAYER_REGEN_DISABLED", G.Close)
 
@@ -341,7 +350,7 @@ function G.Run(s, profile, cmd, arg)
 			for k, n in pairs(fields) do values[k] = n end
 		end
 		if floors then db.floors[profile] = values else db.scenario = values end
-		ns.Print(L[cmd], G.Summary(values), values.school or "")
+		ns.Print(L[cmd], G.Summary(values), values.school or "", values.mob or "")
 	elseif cmd == "compare" then G.Results(L["Saved equipment"], CompareSaved(s, arg == "" and profile or arg))
 	elseif cmd == "check" then G.Track(s, profile, true)
 	elseif cmd == "history" then

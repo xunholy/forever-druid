@@ -126,13 +126,16 @@ function G.Snapshot()
 	local main = links[16] and G.Item(links[16])
 	local relic = links[18] and G.Item(links[18])
 	s.idol = relic and relic.id == 23198 and 2 or 0
-	s.penetration = 0
+	s.penetration, s.versus, s.flat = 0, G.TargetBonuses(links), 0
 	for _, link in pairs(links) do
 		local item = G.Item(link)
-		if item then s.penetration = s.penetration + item.raw.penetration end
+		if item then
+			s.penetration = s.penetration + item.raw.penetration
+			s.flat = s.flat + item.raw.flatDamage
+		end
 	end
 	s.weapon = main and main.raw.dps
-	s.flat = main and main.raw.weaponDamage
+	s.flat = s.flat + (main and main.raw.weaponDamage or 0)
 	for i, key in ipairs(G.schools) do
 		s[key] = Number(Resistance, i + 1)
 	end
@@ -160,7 +163,7 @@ function G.Caps(level, offset, skill)
 	local diff = (level + offset) * 5 - skill
 	local base = max(offset * 5, diff)
 	return {
-		defense = (level + offset) * 5 + 125,
+		defense = (level + offset) * 5 + 125, spellHit = offset >= 3 and 17 or 4 + offset,
 		hit = max(0, 5 + diff * (diff > 10 and 0.2 or 0.1)),
 		dodge = max(0, 5 + diff * 0.1),
 		parry = 5 + base * (base > 10 and 0.6 or 0.1),
@@ -255,7 +258,8 @@ local function Usable(before, after, oldCap, newCap)
 end
 
 function G.Project(s, candidate, old, offset)
-	local a, b = G.Values(candidate), G.Values(old)
+	local intScale = 1 + 0.02 * s.wild
+	local a, b = G.Values(candidate, intScale), G.Values(old, intScale)
 	local raw = G.Add(G.Add(G.Empty(), candidate, 1), old, -1)
 	local after = {}
 	local d = { raw = raw, after = after, missing = next(a.raw) ~= nil or next(b.raw) ~= nil }
@@ -275,8 +279,7 @@ function G.Project(s, candidate, old, offset)
 		after[key] = Total(s[key], raw[key])
 	end
 	local ranks = s.ranks or {}
-	local intellect = raw.int * (1 + 0.02 * s.wild)
-	d.mana = d.mana + (intellect - raw.int) * G.ManaPerInt()
+	local intellect = raw.int * intScale
 	d.healing = d.healing + intellect * (({ 0.12, 0.25 })[ranks.naturalInstinct] or 0)
 	d.dps, d.skill, d.mp5 = raw.dps, raw.skill, raw.mp5
 	d.spi = raw.spi * (1 + 0.05 * (ranks.livingSpirit or 0))
@@ -293,7 +296,9 @@ function G.Project(s, candidate, old, offset)
 	local skill = s.skill or 5 * s.level
 	local caps = G.Caps(s.level, offset, skill)
 	local new = G.Caps(s.level, offset, skill + raw.skill)
-	d.caps, after.caps = caps, new
+	d.caps, after.caps, after.skill = caps, new, Total(s.skill, d.skill)
+	d.useSpellHit = Usable(s.spellHit, after.spellHit, caps.spellHit, new.spellHit)
+	if not d.useSpellHit and d.spellHit == 0 then d.useSpellHit = 0 end
 	after.hit, after.exp, after.crit = Total(s.hit, d.hit), Total(s.exp, d.exp), Total(s.crit, d.crit)
 	d.useHit = Usable(s.hit, after.hit, caps.hit, new.hit)
 	d.rear = Usable(s.exp, after.exp, caps.dodge, new.dodge)

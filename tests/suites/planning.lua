@@ -42,13 +42,13 @@ for id in pairs(G.catalog) do
 	local r = G.Record(id)
 	if r.name and r.phase and r.dps and r.source and r.level and r.slot then n = n + 1 end
 end
-check(n == 2671 and G.DecodeStats("mp5=5").mp5 == 5, "entire pinned item table decodes, including MP5")
+check(n == 2662 and G.DecodeStats("mp5=5").mp5 == 5, "entire pinned item table decodes, including MP5")
 local stats = Item(80000, "CHEST", { ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_FERAL_ATTACK_POWER_SHORT = 12 })
 local d = Swap(stats)
 check(d.model.tps > 0 and d.model.lacerate > 0 and d.model.bite > 0 and d.model.maul > d.model.white
 	and d.model.ttd > d.beforeModel.ttd and d.model.crush == 15 and d.model.risk == 0, "bear abilities, crit, crush and survival")
 local m = d.model
-check(Near(m.tps, m.whiteTPS + m.maulTPS + m.swipeTPS + m.biteTPS + m.lacerateTPS), "threat attribution totals")
+check(Near(m.tps, m.whiteTPS + m.maulTPS + m.swipeTPS + m.biteTPS + m.lacerateTPS + m.rageTPS), "threat attribution totals")
 W.Slash("gear priorities")
 check(table.concat(ForeverDruidGearResults.rows, " "):find("Usable Hit +0.20%", 1, true), "stat priorities show effective increments")
 check(d.bear == 12 and d.cat == 12 and d.components.threat > 0 and d.components.cat > 0, "feral AP affects both forms")

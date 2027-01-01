@@ -3,8 +3,6 @@
 local _, ns = ...
 if not ns.supported then return end
 ns.gear.ReadCatalog([[
-15088|6|1|55|0|0|0|0|0|0|0|0|Wicked Leather Belt|recipe 19092|agi=14,armor=87,sta=13
-15090|5|1|57|0|0|0|0|0|0|0|0|Runic Leather Armor|recipe 19102|armor=158,healing=13,int=21,spellDamage=13
 15091|10|1|49|0|0|0|0|0|0|0|0|Runic Leather Gauntlets|recipe 19055|armor=88,healing=14,int=8,spellDamage=14
 15092|9|1|50|0|0|0|0|0|0|0|0|Runic Leather Bracers|recipe 19065|armor=63,healing=10,int=10,spellDamage=10
 15093|6|1|51|0|0|0|0|0|0|0|0|Runic Leather Belt|recipe 19072|armor=82,healing=9,int=14,spellDamage=9
@@ -252,7 +250,6 @@ ns.gear.ReadCatalog([[
 17728|8|1|48|0|0|0|0|0|0|0|0|Albino Crocscale Boots|Maraudon / Rotgrip|agi=20,armor=105,nature=6,sta=5
 17732|3|1|48|0|0|0|0|0|0|0|0|Rotgrip Mantle|Maraudon / Rotgrip|armor=57,healing=13,int=18,spellDamage=13
 17737|17|1|48|3|0|0|0|0|0|0|0|Cloud Stone|Maraudon / Landslide|arcane=10,hit=8,int=8,spellHit=8
-17738|16|1|47|3|0|34.6733|0|0|0|0|0|Claw of Celebras|Maraudon / Celebras the Cursed|
 17739|15|1|47|0|0|0|0|0|0|0|0|Grovekeeper's Drape|Maraudon / Celebras the Cursed|armor=37,nature=10,sta=12
 17740|1|1|47|0|0|0|0|0|0|0|0|Soothsayer's Headdress|Maraudon / Celebras the Cursed|armor=122,healing=23,int=15,spellDamage=23,spi=8,sta=7
 17741|5|1|46|0|0|0|0|0|0|0|0|Nature's Embrace|Maraudon / Meshlok the Harvester|armor=73,mp5=8,naturePower=29
@@ -287,7 +284,6 @@ ns.gear.ReadCatalog([[
 18048|16|1|55|1|0|26.3698|0|0|0|0|0|Mastersmith's Hammer|Blackrock Spire / Goraluk Anvilcrack|healing=68,hit=10,spellDamage=68,spellHit=10,sta=10
 18102|8|1|58|0|0|0|0|0|0|0|0|Dragonrider Boots|Blackrock Spire / Warchief Rend Blackhand|armor=61,fire=8,healing=18,int=16,spellDamage=18,sta=5
 18103|11|1|58|0|0|0|0|0|0|0|0|Band of Rumination|Blackrock Spire / Warchief Rend Blackhand|crit=14,mp5=5,spellCrit=14
-18202|16|1|60|3|261|51.6383|0|0|0|0|0|Eskhandar's Left Claw|Hyjal Summit / Bandalar, Summit Guardian|agi=9,str=7
 18203|16|1|60|1|261|51.6383|0|0|0|0|0|Eskhandar's Right Claw|Hyjal Summit / Sylvestris Dusksong|
 18204|15|1|60|0|261|0|0|0|0|0|0|Eskhandar's Pelt|The Barrow Deeps / Chillhowl|ap=16,armor=50,crit=14,hit=10,spellCrit=14,spellHit=10,sta=10
 18205|2|1|60|0|261|0|0|0|0|0|0|Eskhandar's Collar|Onyxia's Lair / Onyxia|ap=22,crit=14,spellCrit=14,sta=12
@@ -337,7 +333,6 @@ ns.gear.ReadCatalog([[
 18389|15|1|57|0|0|0|0|0|0|0|0|Cloak of the Cosmos|Dire Maul / Immol'thar|armor=44,healing=20,int=14,spellDamage=7,sta=7
 18390|7|1|57|0|0|0|0|0|0|0|0|Tanglemoss Leggings|Dire Maul / Tendris Warpwood|armor=150,crit=14,healing=29,spellCrit=14,spellDamage=10,spi=19,sta=12
 18391|6|1|57|0|0|0|0|0|0|0|0|Eyestalk Cord|Dire Maul / Immol'thar|armor=98,healing=31,int=18,spellDamage=10,sta=9
-18392|16|1|57|3|0|40.8389|0|0|0|0|0|Distracting Dagger|Dire Maul / Prince Tortheldrin|agi=3,expertise=5
 18395|11|1|57|0|0|0|0|0|1|0|0|Emerald Flame Ring|Dire Maul / Prince Tortheldrin|healing=15,int=12,spellDamage=5,spi=8,sta=7
 18397|2|1|56|0|0|0|0|0|0|0|0|Elder Magus Pendant|Dire Maul / Magister Kalendris|arcane=10,healing=7,int=10,spellDamage=7,spi=7
 18398|11|1|0|0|0|0|0|0|0|0|0|Tidal Loop|Azshara / A Hero's Reward|fire=15,int=7,spi=4,sta=4
@@ -454,8 +449,6 @@ ns.gear.ReadCatalog([[
 18840|16|2|60|2|0|59.6127|0|0|0|0|0|High Warlord's Razor||ap=28,crit=14,spellCrit=14,sta=7
 18843|16|2|60|1|0|59.6127|0|0|0|0|0|Grand Marshal's Right Hand Blade||ap=28,crit=14,spellCrit=14,sta=7
 18844|16|2|60|1|0|59.6127|0|0|0|0|0|High Warlord's Right Claw||ap=28,crit=14,spellCrit=14,sta=7
-18847|16|2|60|3|0|59.6127|0|0|0|0|0|Grand Marshal's Left Hand Blade||ap=28,crit=14,spellCrit=14,sta=7
-18848|16|2|60|3|0|59.6127|0|0|0|0|0|High Warlord's Left Claw||ap=28,crit=14,spellCrit=14,sta=7
 18853|13|1|0|0|0|0|0|0|1|0|0|Insignia of the Horde||
 18863|13|1|0|0|0|0|0|0|1|0|0|Insignia of the Alliance||
 18865|16|2|60|2|0|59.6127|0|0|0|0|0|Grand Marshal's Punisher||ap=28,crit=14,spellCrit=14,sta=7
@@ -803,4 +796,11 @@ ns.gear.ReadCatalog([[
 22234|3|1|48|0|0|0|0|0|0|0|0|Mantle of Lost Hope|Blackrock Depths / Lord Roccor|armor=57,healing=26,int=11,mp5=4,spellDamage=9,sta=5
 22241|3|1|52|0|0|0|0|0|0|0|0|Dark Warder's Pauldrons|Blackrock Depths / Warder Stilgiss|agi=17,armor=122,sta=7,str=11
 22245|8|1|51|0|0|0|0|0|0|0|0|Soot Encrusted Footwear|Blackrock Depths / Panzor the Invincible|armor=55,healing=20,int=9,spellDamage=7,spi=14,sta=8
+22247|8|1|58|0|0|0|0|0|0|0|0|Faith Healer's Boots|Blackrock Spire / Warchief Rend Blackhand|armor=61,healing=24,int=12,spellDamage=8,spi=12,sta=10
+22253|17|1|58|3|0|0|0|0|0|0|0|Tome of the Lost|Blackrock Spire / General Drakkisath|healing=18,int=7,spellDamage=18,sta=8
+22255|11|1|52|0|0|0|0|0|1|0|0|Magma Forged Band|Blackrock Depths / Dark Coffer or Blackrock Depths / Watchman Doomgrip|agi=12,sta=7,str=7
+22256|10|1|52|0|0|0|0|0|0|0|0|Mana Shaping Handwraps|Blackrock Depths / Dark Coffer or Blackrock Depths / Watchman Doomgrip|armor=51,healing=16,int=11,spellDamage=16,spi=7,sta=9
+22257|11|1|52|0|0|0|0|0|1|0|0|Bloodclot Band|Blackrock Depths / Gorosh the Dervish|healing=15,int=8,spellDamage=5,spi=6,sta=8
+22266|16|1|52|1|0|25.1395|0|0|0|0|0|Flarethorn|Blackrock Depths / Gorosh the Dervish|fire=12,int=5
+22267|1|1|60|0|0|0|0|0|0|0|0|Spellweaver's Turban|Blackrock Spire / General Drakkisath|armor=73,healing=33,hit=10,spellDamage=33,spellHit=10,spi=13
 ]])

@@ -191,6 +191,9 @@ The development probe records the keys returned by `GetItemStats` for each equip
 Run `python3 -B tests/test_gear_import.py` to test offline log and EP conversion. This needs
 only Python 3.10+ and synthetic input. The Lua suite includes `tests/suites/planning.lua`
 for combinations, floor enforcement, set breakpoints, proc uptime, calibration and combat events.
+`tests/suites/validation.lua` checks named item effects, enemy damage, all role views, both
+factions and all equipment slots. See the [validation checklist](gear-validation.md) for the
+remaining live-client checks.
 
 To regenerate the offline data, check out [wowsims/forever](https://github.com/wowsims/forever)
 at `e8b256906e33bcbfd9bc4af3ee9dc34d1b2371fb` and run

@@ -3,13 +3,6 @@
 local _, ns = ...
 if not ns.supported then return end
 ns.gear.ReadCatalog([[
-22247|8|1|58|0|0|0|0|0|0|0|0|Faith Healer's Boots|Blackrock Spire / Warchief Rend Blackhand|armor=61,healing=24,int=12,spellDamage=8,spi=12,sta=10
-22253|17|1|58|3|0|0|0|0|0|0|0|Tome of the Lost|Blackrock Spire / General Drakkisath|healing=18,int=7,spellDamage=18,sta=8
-22255|11|1|52|0|0|0|0|0|1|0|0|Magma Forged Band|Blackrock Depths / Dark Coffer or Blackrock Depths / Watchman Doomgrip|agi=12,sta=7,str=7
-22256|10|1|52|0|0|0|0|0|0|0|0|Mana Shaping Handwraps|Blackrock Depths / Dark Coffer or Blackrock Depths / Watchman Doomgrip|armor=51,healing=16,int=11,spellDamage=16,spi=7,sta=9
-22257|11|1|52|0|0|0|0|0|1|0|0|Bloodclot Band|Blackrock Depths / Gorosh the Dervish|healing=15,int=8,spellDamage=5,spi=6,sta=8
-22266|16|1|52|1|0|25.1395|0|0|0|0|0|Flarethorn|Blackrock Depths / Gorosh the Dervish|fire=12,int=5
-22267|1|1|60|0|0|0|0|0|0|0|0|Spellweaver's Turban|Blackrock Spire / General Drakkisath|armor=73,healing=33,hit=10,spellDamage=33,spellHit=10,spi=13
 22268|13|1|58|0|0|0|0|0|1|0|0|Draconic Infused Emblem|Blackrock Spire / General Drakkisath|fire=15
 22269|15|1|58|0|0|0|0|0|0|0|0|Shadow Prowler's Cloak|Blackrock Spire / General Drakkisath|agi=16,armor=45,sta=9
 22271|7|1|52|0|0|0|0|0|0|0|0|Leggings of Frenzied Magic|Blackrock Depths / Gorosh the Dervish|armor=142,healing=16,int=15,mp5=4,spellDamage=16,sta=15
@@ -457,7 +450,6 @@ ns.gear.ReadCatalog([[
 272589|15|1|55|0|0|0|0|0|0|0|0|Premier Sergeant's Cape||armor=43,bonusArmor=67,sta=16
 272596|16|1|60|2|0|49.8448|0|0|0|0|0|Premier High Warlord's Razor||ap=21,crit=7,spellCrit=7,sta=14
 272597|16|1|60|1|0|49.8448|0|0|0|0|0|Premier High Warlord's Right Claw||ap=21,crit=7,spellCrit=7,sta=14
-272598|16|1|60|3|0|49.8448|0|0|0|0|0|Premier High Warlord's Left Claw||ap=21,crit=7,spellCrit=7,sta=14
 272600|16|1|60|2|0|49.8448|0|0|0|0|0|Premier High Warlord's Bludgeon||ap=21,crit=7,spellCrit=7,sta=14
 272601|16|1|60|4|0|64.7982|0|0|0|0|0|Premier High Warlord's Pulverizer||crit=14,spellCrit=14,sta=36,str=19
 272603|16|1|60|4|0|48.1833|0|0|0|0|0|Premier High Warlord's War Staff||healing=96,int=18,pierce=10,spellDamage=96,sta=37
@@ -497,7 +489,6 @@ ns.gear.ReadCatalog([[
 272835|9|1|55|0|0|0|0|0|0|0|0|Premier Lunarhide Armsplints||armor=74,healing=5,int=7,spellDamage=5,sta=15
 272843|16|1|60|2|0|49.8448|0|0|0|0|0|Premier Grand Marshal's Dirk||ap=21,crit=7,spellCrit=7,sta=14
 272844|16|1|60|1|0|49.8448|0|0|0|0|0|Premier Grand Marshal's Right Hand Blade||ap=21,crit=7,spellCrit=7,sta=14
-272845|16|1|60|3|0|49.8448|0|0|0|0|0|Premier Grand Marshal's Left Hand Blade||ap=21,crit=7,spellCrit=7,sta=14
 272847|16|1|60|2|0|49.8448|0|0|0|0|0|Premier Grand Marshal's Punisher||ap=21,crit=7,spellCrit=7,sta=14
 272848|16|1|60|4|0|64.7982|0|0|0|0|0|Premier Grand Marshal's Battle Hammer||crit=14,spellCrit=14,sta=36,str=19
 272850|16|1|60|4|0|48.1833|0|0|0|0|0|Premier Grand Marshal's Stave||healing=96,int=18,pierce=10,spellDamage=96,sta=37
@@ -785,7 +776,7 @@ ns.gear.ReadCatalog([[
 278464|10|1|60|0|0|0|0|0|0|0|0|Gloves of Bitter Service|Hyjal Summit / Nythus the Dreambound|armor=134,defense=10,expertise=8,hit=11,spellHit=11,sta=15,str=19
 278475|2|1|60|0|0|0|0|0|0|0|0|Gorget of Remorse|Hyjal Summit / Nythus the Dreambound|expertise=11,hit=5,spellHit=5,spi=-5,sta=14,str=17
 278476|13|1|60|0|241|0|0|0|1|0|0|Bark of the Scale|Hyjal Summit / Nythus the Dreambound|nature=15
-278477|16|1|60|4|0|67.1298|0|0|0|0|0|Sorlandris, Branch of a Thousand Shapes|Hyjal Summit / Valdrus Blackthorne|agi=25,int=16,sta=19,str=17
+278477|16|1|60|4|0|67.1298|0|0|0|0|0|Sorlandris, Branch of a Thousand Shapes|Hyjal Summit / Valdrus Blackthorne|agi=25,int=16,skill=1,sta=19,str=17
 278480|8|1|60|0|0|0|0|0|0|0|0|Foreststalker Treads|Hyjal Summit / Elder Minderel|agi=21,armor=141,crit=14,spellCrit=14,sta=19
 278487|13|1|60|0|0|0|0|0|0|721|1|Wild God's Favor|Hyjal Summit / Valdrus Blackthorne|nature=20
 278488|1|1|60|0|0|0|0|0|0|0|0|Thaloruun, Crown of the Wild King|Hyjal Summit / Valdrus Blackthorne|agi=20,armor=180,crit=21,expertise=10,spellCrit=21,sta=15,str=28
@@ -803,4 +794,13 @@ ns.gear.ReadCatalog([[
 278514|15|1|60|0|0|0|0|0|0|0|0|Shroud of Bygone Thrones|Hyjal Summit / Old Gloomlurker|agi=11,armor=50,int=11,sta=12,str=11
 278519|11|1|60|0|0|0|0|0|1|0|0|Votive Ring|Hyjal Summit / Bandalar, Summit Guardian|healing=33,int=10,spellDamage=11,spi=11,sta=10
 278520|7|1|60|0|0|0|0|0|0|0|0|Moonscribe Trousers|Hyjal Summit / Vaelorian|armor=92,healing=26,hit=10,int=32,spellDamage=26,spellHit=10,sta=17
+278522|8|1|60|0|0|0|0|0|0|0|0|Footpads of the Sisterhood|Hyjal Summit / Council of Thorns|armor=144,healing=48,int=12,spellDamage=16,spi=16,sta=16
+278538|2|1|60|0|0|0|0|0|0|0|0|Oath of Elune|Hyjal Summit / Anara Chillwind|defense=5,dodge=12,sta=18,str=8
+278539|15|1|60|0|0|0|0|0|0|0|0|Astral Veil|Hyjal Summit / Vaelorian|armor=52,healing=19,hit=11,int=10,spellDamage=19,spellHit=11,sta=10
+278541|5|1|60|0|0|0|0|0|0|0|0|Vest of Unshackled Beasts|Hyjal Summit / Elder Minderel|armor=105,healing=30,int=23,pierce=5,spellDamage=30,sta=13
+278542|9|1|60|0|0|0|0|0|0|0|0|Dreamsap Wristguards|Hyjal Summit / Elder Minderel|armor=90,healing=12,hit=10,int=10,spellDamage=12,spellHit=10,spi=11,sta=7
+278546|2|1|60|0|0|0|0|0|0|0|0|Shockseed Amulet|Hyjal Summit / Sylvestris Dusksong|crit=14,healing=15,pierce=3,spellCrit=14,spellDamage=15,sta=13
+278547|11|1|60|0|0|0|0|0|1|0|0|Nighthunt Signet|Hyjal Summit / Sylvestris Dusksong|agi=9,healing=14,int=8,spellDamage=14,sta=10,str=9
+278548|6|1|60|0|0|0|0|0|0|0|0|Sash of the Broodmother|Onyxia's Lair / Onyxia|armor=59,fire=10,healing=44,int=10,spellDamage=15,spi=10,sta=16
+278550|15|1|60|0|0|0|0|0|0|0|0|Regent's Veil|Onyxia's Lair / Onyxia|armor=52,defense=4,hit=10,spellHit=10,sta=21,str=7
 ]])

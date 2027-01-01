@@ -3,15 +3,6 @@
 local _, ns = ...
 if not ns.supported then return end
 ns.gear.ReadCatalog([[
-278522|8|1|60|0|0|0|0|0|0|0|0|Footpads of the Sisterhood|Hyjal Summit / Council of Thorns|armor=144,healing=48,int=12,spellDamage=16,spi=16,sta=16
-278538|2|1|60|0|0|0|0|0|0|0|0|Oath of Elune|Hyjal Summit / Anara Chillwind|defense=5,dodge=12,sta=18,str=8
-278539|15|1|60|0|0|0|0|0|0|0|0|Astral Veil|Hyjal Summit / Vaelorian|armor=52,healing=19,hit=11,int=10,spellDamage=19,spellHit=11,sta=10
-278541|5|1|60|0|0|0|0|0|0|0|0|Vest of Unshackled Beasts|Hyjal Summit / Elder Minderel|armor=105,healing=30,int=23,pierce=5,spellDamage=30,sta=13
-278542|9|1|60|0|0|0|0|0|0|0|0|Dreamsap Wristguards|Hyjal Summit / Elder Minderel|armor=90,healing=12,hit=10,int=10,spellDamage=12,spellHit=10,spi=11,sta=7
-278546|2|1|60|0|0|0|0|0|0|0|0|Shockseed Amulet|Hyjal Summit / Sylvestris Dusksong|crit=14,healing=15,pierce=3,spellCrit=14,spellDamage=15,sta=13
-278547|11|1|60|0|0|0|0|0|1|0|0|Nighthunt Signet|Hyjal Summit / Sylvestris Dusksong|agi=9,healing=14,int=8,spellDamage=14,sta=10,str=9
-278548|6|1|60|0|0|0|0|0|0|0|0|Sash of the Broodmother|Onyxia's Lair / Onyxia|armor=59,fire=10,healing=44,int=10,spellDamage=15,spi=10,sta=16
-278550|15|1|60|0|0|0|0|0|0|0|0|Regent's Veil|Onyxia's Lair / Onyxia|armor=52,defense=4,hit=10,spellHit=10,sta=21,str=7
 278551|16|1|60|1|0|34.4255|0|0|0|0|0|Matron's Call|Onyxia's Lair / Onyxia|healing=184,int=5,spellDamage=61,spi=11,sta=9
 278552|10|1|60|0|0|0|0|0|0|0|0|Grips of Influence|Onyxia's Lair / Onyxia|armor=128,healing=18,int=14,pierce=8,shadow=5,spellDamage=18,sta=8
 278555|16|1|60|2|0|51.6383|0|0|1|0|0|Deepscar Knucklebreaker|The Barrow Deeps / Chillhowl|ap=18,crit=7,spellCrit=7,sta=5
@@ -111,7 +102,7 @@ ns.gear.ReadCatalog([[
 280009|2|1|58|0|0|0|0|0|0|0|0|Titanosaur Scale Pendant|The Shaper's Terrace / Titanosaur|arcane=4,fire=4,frost=4,nature=4,shadow=4,spi=8,sta=10
 280011|6|1|58|0|0|0|0|0|0|0|0|Deeproar Cord|The Shaper's Terrace / Titanosaur|armor=50,crit=14,int=12,spellCrit=14,spi=14
 280015|11|1|58|0|0|0|0|0|1|0|0|Venomvessel Ring|The Shaper's Terrace / Venomridge|hit=11,spellHit=11,spi=9,sta=11
-280016|5|1|58|0|0|0|0|0|0|0|0|Spiderchitin Wrap|The Shaper's Terrace / Venomridge|armor=176,sta=24,str=18
+280016|5|1|58|0|0|0|0|0|0|0|0|Spiderchitin Wrap|The Shaper's Terrace / Venomridge|armor=176,skill=1,sta=24,str=18
 280018|16|1|58|4|0|53.9452|0|0|0|0|0|Hammer of Thundering Hooves|The Shaper's Terrace / Thunderhoof|crit=14,spellCrit=14,sta=17,str=24
 280021|16|1|58|2|0|41.4963|0|0|0|0|0|Tooth of the Matriarch|The Shaper's Terrace / Direhorn Matriarch|agi=10,crit=7,nature=7,spellCrit=7
 280023|16|1|58|4|0|40.1131|0|0|0|0|0|Nanaya's Control Spire|The Shaper's Terrace / Nanaya|healing=72,int=19,mp5=7,pierce=6,spellDamage=72
@@ -151,7 +142,7 @@ ns.gear.ReadCatalog([[
 280977|1|1|60|0|2112|0|0|0|0|0|0|Grovekeeper Cover|Onyxia's Lair / Onyxia|armor=171,healing=34,int=18,mp5=5,nature=10,spellDamage=11,spi=17,sta=21
 280986|1|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Headdress|Onyxia's Lair / Onyxia|armor=171,defense=11,dodge=13,nature=10,sta=25,str=19
 280987|3|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Spaulders|Hyjal Summit / Kathris|agi=11,armor=157,defense=8,nature=8,sta=25,str=15
-280988|5|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Armor|Hyjal Summit / Valdrus Blackthorne|agi=13,armor=215,defense=8,nature=10,sta=29,str=18
+280988|5|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Armor|Hyjal Summit / Valdrus Blackthorne|agi=13,armor=215,defense=8,nature=10,skill=1,sta=29,str=18
 280989|7|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Leggings|The Barrow Deeps / Cache of the Warden|agi=18,armor=188,defense=8,nature=10,sta=26,str=22
 280990|8|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Treads|Hyjal Summit / Tracker Stillwind|armor=144,defense=8,hit=8,nature=8,spellHit=8,sta=21,str=17
 280991|10|1|60|0|2113|0|0|0|0|0|0|Grovekeeper Gauntlets|The Barrow Deeps / Ravus|armor=131,defense=9,expertise=11,nature=8,sta=21,str=17
@@ -245,7 +236,7 @@ ns.gear.ReadCatalog([[
 286612|6|1|54|0|0|0|0|0|0|0|0|Sand-Covered Silk Sash|Silithus / Gretheer|armor=43,sta=16
 286613|16|1|57|2|0|40.8389|0|0|0|0|0|King Mosh's Tooth|Un'Goro Crater / King Mosh|agi=11,ap=13
 286614|2|1|54|0|0|0|0|0|0|0|0|Gruff's Tough Tongue|Un'Goro Crater / Gruff|int=7,naturePower=12,spi=13
-286616|8|1|47|0|0|0|0|0|0|0|0|Matriarch's Prowlers|Un'Goro Crater / Ravasaur Matriarch|agi=11,armor=94
+286616|8|1|47|0|0|0|0|0|0|0|0|Matriarch's Prowlers|Un'Goro Crater / Ravasaur Matriarch|agi=11,armor=94,skill=1
 286619|6|1|49|0|0|0|0|0|0|0|0|Big Basher's Belt|Un'Goro Crater / Uhk'loc|armor=80,str=9
 286640|7|1|54|0|0|0|0|0|0|0|0|High Priestess's Kilt|Stranglethorn Vale / High Priestess Hai'watna|armor=73,int=17,pierce=5,sta=23
 286646|13|1|35|0|0|0|0|0|1|0|0|Gill's Gills|The Drowned City / Gill|ap=12,frost=10

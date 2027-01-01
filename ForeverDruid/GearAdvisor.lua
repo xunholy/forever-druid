@@ -107,6 +107,7 @@ local function Thresholds(s, d, profile)
 		end
 		Check("exp", L["parry cap"], c.parry, a.caps.parry)
 	end
+	if profile == "balance" then Check("spellHit", L["Spell hit cap"], c.spellHit, a.caps.spellHit) end
 	if G.Tank(profile) or profile == "cat" then
 		Check("hit", L["Hit cap"], c.hit, a.caps.hit)
 		Check("exp", L["dodge cap"], c.dodge, a.caps.dodge)
@@ -116,13 +117,13 @@ end
 
 -- Test for simple improvements first. For conflicting outcomes, label the role-weighted preference.
 local survival = { "hp", "mitigation", "avoid", "safety" }
-local threat = { "bear", "dps", "crit", "haste", "useHit", "front" }
-local cat = { "cat", "dps", "crit", "haste", "useHit", "rear" }
+local threat = { "targetBear", "dps", "crit", "haste", "useHit", "front" }
+local cat = { "targetCat", "dps", "crit", "haste", "useHit", "rear" }
 local groups = {
 	bear = { survival, threat }, dungeon = { survival, threat }, threat = { threat, survival },
 	hybrid = { survival, threat, cat }, cat = { cat }, health = { { "eh", "hp", "safety" }, survival },
 	healer = { { "healing", "spellCrit", "haste" }, { "mana", "mp5", "spi" } },
-	balance = { { "damage", "spellCrit", "spellHit", "haste" }, { "mana", "mp5", "spi" } },
+	balance = { { "targetDamage", "spellCrit", "useSpellHit", "haste" }, { "mana", "mp5", "spi" } },
 	pvp = { { "hp", "armor", "dodge" }, { "cat", "dps", "crit", "hit", "exp" } },
 }
 local priorities = {
@@ -171,7 +172,9 @@ local function Verdict(d, profile)
 			mixed = true
 		end
 	end
-	if mixed or (up > 0 and down > 0) or next(d.effects) or d.weaponDamage ~= 0 or d.penetration ~= 0
+	local conflict = d.ep and ((up > 0 and d.ep <= 0) or (down > 0 and d.ep >= 0))
+	if conflict or mixed or (up > 0 and down > 0) or next(d.effects) or d.weaponDamage ~= 0 or d.penetration ~= 0 or d.raw.flatDamage ~= 0
+			or (d.skill ~= 0 and up == 0 and down == 0 and (G.Tank(profile) or profile == "cat"))
 			or d.idol ~= 0 or d.raw.arcanePower ~= 0 or d.raw.naturePower ~= 0 then
 		if d.score > 0.05 then return "prefer", L["Prefer drop / trade-off"] end
 		if d.score < -0.05 then return "keep", L["Keep equipped / trade-off"] end
@@ -195,6 +198,8 @@ function G.Assess(s, pair, profile)
 	local d = G.Project(s, pair.raw, pair.old, G.OffsetFor(profile))
 	d.flags, d.effects, d.profile = pair.flags, pair.effects, profile
 	d.notes, d.manual, d.idol = pair.notes, pair.manual, pair.idol
+	d.versusAP, d.versusSpell = pair.versusAP, pair.versusSpell
+	d.targetBear, d.targetCat, d.targetDamage = d.bear + pair.versusAP, d.cat + pair.versusAP, d.damage + pair.versusSpell
 	if G.Tank(profile) and s.form == "bear" and (not d.dr or not d.eh or not s.dodge) then
 		d.flags.sheet = L["Bear defenses unavailable"]
 	end
@@ -266,7 +271,9 @@ local function Detail(out, d, key, full)
 	end
 	local effective
 	if d.profile ~= "pvp" then
-		if key == "hit" then
+		if key == "spellHit" then
+			effective = d.useSpellHit
+		elseif key == "hit" then
 			effective = d.useHit
 		elseif key == "exp" then
 			effective = d.profile == "cat" and d.rear or d.front
@@ -364,6 +371,10 @@ local function Advice(out, s, item, swap, profile, full, saved)
 		if cap and a.crit and (full or cfg.warnings and a.crit > cap) then
 			Add(out, (L["White crit %.2f%% / ~%.2f%%"]):format(a.crit, cap), a.crit > cap and "mixed" or "info")
 		end
+	end
+	if cfg.warnings and profile == "balance" and d.spellHit and d.spellHit ~= 0 and d.after.spellHit
+			and d.after.spellHit > d.after.caps.spellHit + 1e-6 then
+		Add(out, (L["Spell hit above cap by %.2f%%"]):format(d.after.spellHit - d.after.caps.spellHit), "mixed")
 	end
 	if cfg.warnings and melee then
 		local a = d.after

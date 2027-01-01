@@ -54,9 +54,28 @@ class ImportTest(unittest.TestCase):
             hit = prefix + "100,150,-1,1,0,0,50,1,nil,nil"
             fight = [event("00:00:00", "SWING_DAMAGE", hit), event("00:00:00", "SWING_DAMAGE_LANDED", hit),
                      event("00:00:01", "SPELL_PERIODIC_DAMAGE", '123,"Bleed",1,' + hit, False),
-                     event("00:00:02", "SPELL_ENERGIZE", '55,"Rage",1,30,0,1')]
+                     event("00:00:02", "SPELL_ENERGIZE", '55,"Rage",1,' + prefix + "30,0,1")]
             self.assertEqual(values(fight, layout), dict(seconds=2, dtps=50, dps=50, swings=1, crit=100,
                                                          miss=0, dodge=0, rage=15))
+
+    def test_advanced_offsets(self):
+        prefix = "Player-42,0000000000000000," + "0," * 17
+        fight = [event("00:00:00", "ENVIRONMENTAL_DAMAGE", prefix + "Falling,150,200,-1,0x1,0,0,0,nil,nil,nil"),
+                 event("00:00:01", "SPELL_PERIODIC_ENERGIZE", '55,"Rage",1,' + prefix + "10,0,1,100"),
+                 event("00:00:02", "SWING_MISSED", "DODGE")]
+        self.assertEqual(values(fight, "advanced")["rage"], 5)
+        self.assertEqual(values(fight, "advanced")["dtps"], 75)
+        with self.assertRaisesRegex(ValueError, "layout"):
+            values(fight, "modern")
+        with self.assertRaisesRegex(ValueError, "layout"):
+            values(fight, "classic")
+
+    def test_invalid_auras_and_times(self):
+        fight = [event("00:00:01", "SWING_MISSED", "MISS"), event("00:00:03", "SWING_MISSED", "DODGE")]
+        with self.assertRaises(ValueError):
+            values(fight, "modern", -2)
+        with self.assertRaises(ValueError):
+            values(fight + [event("00:00:02", "SWING_MISSED", "MISS")], "modern")
 
     def test_reject_unusable_fights(self):
         with self.assertRaises(ValueError):

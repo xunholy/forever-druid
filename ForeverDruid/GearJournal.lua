@@ -20,11 +20,13 @@ function G.Pawn(s, profile, text)
 	if #text > 4096 then return false end
 	local body = text:match('^%s*%(%s*Pawn:%s*v1:%s*"[^"]+"%s*:%s*Class=Druid,(.+)%)%s*$')
 	if not body then return false end
-	local weights = {}
+	if body:match("^%s*,") or body:match(",%s*$") or body:match(",%s*,") then return false end
+	local weights, seen = {}, {}
 	for part in body:gmatch("[^,]+") do
 		local name, v = part:match("^%s*([%a%d]+)%s*=%s*([+-]?[%d%.]+)%s*$")
 		local key, n = pawn[name], Bound(v, 100000)
-		if not key or not n or weights[key] then return false end
+		if not key or not n or seen[key] then return false end
+		seen[key] = true
 		if n ~= 0 then weights[key] = n end
 	end
 	if not next(weights) then return false end
@@ -40,13 +42,17 @@ function G.Points(entry, d)
 	for key, weight in pairs(entry.values) do
 		local value = d[key]
 		if entry.raw then
-			value = d.raw[key]
+			local casting = d.profile == "balance" or d.profile == "healer"
+			local stat = casting and (key == "hit" and "spellHit" or key == "crit" and "spellCrit") or key
+			value = d.raw[stat]
 			if percentRating[key] then
-				local pct = G.FromRating(key, math.abs(value))
+				local pct = G.FromRating(stat, math.abs(value))
 				if not pct then return nil end
-				value = (value < 0 and -pct or pct) + (d.raw[key .. "Bonus"] or 0)
+				value = (value < 0 and -pct or pct) + (d.raw[stat .. "Bonus"] or 0)
 			end
-			if key == "hit" and d.hit and d.hit ~= 0 and d.useHit and d.profile ~= "pvp" and d.profile ~= "balance" then
+			if key == "hit" and d.profile == "balance" then
+				value = d.useSpellHit
+			elseif key == "hit" and d.hit and d.hit ~= 0 and d.useHit and d.profile ~= "pvp" and not casting then
 				value = value * min(1, math.abs(d.useHit / d.hit))
 			elseif key == "expertise" and d.exp and d.exp ~= 0 and d.rear and d.profile ~= "pvp" then
 				local effective = G.Tank(d.profile) and max(math.abs(d.rear), math.abs(d.parry)) or math.abs(d.rear)
@@ -58,7 +64,10 @@ function G.Points(entry, d)
 			end
 			if (key == "bonusArmor" or key == "armor") and d.dr == 0 then value = 0 end
 		end
+		if key == "spellHit" and d.profile == "balance" then value = d.useSpellHit end
 		if not value then return nil end
+		if key == "ap" or key == "bear" or key == "cat" then value = value + d.versusAP end
+		if key == "spellDamage" or key == "damage" then value = value + d.versusSpell end
 		total = total + value * weight
 	end
 	return total
@@ -66,18 +75,22 @@ end
 
 G.floorLimits = { hp = 1000000, armor = 1000000, defense = 5000, hit = 100, exp = 100, avoid = 100,
 	dodge = 100, eh = 10000000, fire = 5000, frost = 5000, arcane = 5000, shadow = 5000, nature = 5000 }
-G.scenarioLimits = { hit = 1000000, targets = 40, swing = 60, magic = 100000, armor = 100000, bleed = 100,
+G.scenarioLimits = { hit = 1000000, peak = 1000000, crush = 100, targets = 40, swing = 60, magic = 100000, armor = 100000, bleed = 100,
 	duration = 3600, splash = 100000, piercing = 1000 }
 local measures = { tps = 1000000, dtps = 1000000, dps = 1000000, rage = 1000, dodge = 100, miss = 100,
 	crit = 100, uptime = 100, seconds = 86400, swings = 1000000, hits = 1000000, proc = 100000000 }
 
+local creatures = { beast = true, demon = true, dragonkin = true, elemental = true, giant = true,
+	humanoid = true, mechanical = true, undead = true, unknown = true }
 function G.Fields(text, limits)
 	if #text > 1024 then return nil end
 	local fields = {}
 	for token in text:gmatch("%S+") do
 		local k, v = token:match("^(%a+)=([%w%.]+)$")
 		if not k or fields[k] then return nil end
-		if limits == G.scenarioLimits and k == "school" and G.floorLimits[v] and G.Tank(v) then
+		if limits == G.scenarioLimits and k == "mob" and creatures[v] then
+			fields[k] = v
+		elseif limits == G.scenarioLimits and k == "school" and G.floorLimits[v] and G.Tank(v) then
 			fields[k] = v
 		else
 			local n = limits[k] and Bound(v, limits[k])
@@ -99,7 +112,10 @@ end
 
 function G.Measure(s, profile, text)
 	local values = G.Fields(text, measures)
-	if not values or (values.proc and (values.proc < 1 or values.proc % 1 ~= 0 or not values.uptime)) then return false end
+	if not values or (values.proc and (values.proc < 1 or values.proc % 1 ~= 0 or not values.uptime))
+			or (values.uptime and not values.proc) then return false end
+	if (values.seconds and values.seconds <= 0) or (values.hits and values.swings and values.hits > values.swings)
+			or ((values.dodge or 0) + (values.miss or 0) + (values.crit or 0) > 100.001) then return false end
 	local db = G.Character()
 	db.measured = db.measured or {}
 	db.measured[profile] = { source = G.Fingerprint(s, profile), values = values }
@@ -113,7 +129,7 @@ function G.ApplyMeasurements(s, profile, before, after)
 	if not sample or sample.source ~= G.Fingerprint(s, profile) then return end
 	for key, stat in pairs({ tps = "tps", dtps = "dtps", rage = "rage", dps = "catDps" }) do
 		local relevant = key == "dps" and s.form == "cat" or key ~= "dps" and s.form == "bear"
-		if relevant and sample.values[key] and sample.values[key] > 0 and before[stat] and before[stat] > 0 then
+		if relevant and after[stat] and sample.values[key] and sample.values[key] > 0 and before[stat] and before[stat] > 0 then
 			local scale = sample.values[key] / before[stat]
 			after[stat] = after[stat] * scale
 			before[stat] = sample.values[key]
@@ -183,6 +199,11 @@ local function EquipmentChanged()
 	local profile = pending or G.Profile()
 	if profile == "classic" then profile = "bear" end
 	if reference then
+		local changed = false
+		for _, slot in ipairs(G.slots) do
+			if reference.links[slot] ~= s.links[slot] then changed = true break end
+		end
+		if not changed then return end
 		local rows = Compare(reference, s, profile)
 		Record({ label = G.names[profile] .. " / " .. L["Swap"], text = table.concat(rows, "\n") })
 		if pending then G.Results(L["Verify equipment"], rows) end

@@ -155,7 +155,7 @@ end
 function G.Loot(s, item, profile)
 	local second = ns.db.gear.offspec
 	local main, off, review, danger
-	local swaps = G.Swaps(item, s.links)
+	local swaps = G.Swaps(item, s.links, true)
 	if #swaps == 0 then review = true end
 	for _, swap in ipairs(swaps) do
 		local d = G.Evaluate(s, item, swap, profile)
@@ -170,7 +170,7 @@ function G.Loot(s, item, profile)
 	if main then return L["Consider Need for main spec"], "up" end
 	if second ~= "none" and second ~= profile then
 		local base = G.Secondary(s, second)
-		for _, swap in ipairs(G.Swaps(item, base.links)) do
+		for _, swap in ipairs(G.Swaps(item, base.links, true)) do
 			if Recommend(G.Evaluate(base, item, swap, second)) then off = true end
 		end
 	end
@@ -194,7 +194,7 @@ function G.Ranked(s, profile, pause)
 		if pause then pause(index) end
 		if not seen[item.link] then
 			seen[item.link] = true
-			for _, swap in ipairs(G.Swaps(item, s.links)) do
+			for _, swap in ipairs(G.Swaps(item, s.links, true)) do
 				local d = G.Evaluate(s, item, swap, profile)
 				if d and Safe(d) then
 					if Recommend(d) then
@@ -257,7 +257,7 @@ end
 
 local function Fits(row, slot, item)
 	if row[4] == 1 and not TwoHand(item) then return false end
-	if row[4] > 1 then return false end
+	if row[4] > 1 and row[4] ~= 5 then return false end
 	for _, allowed in ipairs(row[5]) do
 		if allowed == slot then return true end
 	end
@@ -373,7 +373,7 @@ function G.Search(s, profile, kind, slot, phase)
 			ns.ReportError(lines)
 		elseif coroutine.status(thread) == "dead" then
 			job = nil
-			G.Results(G.names[profile] .. " / " .. L[kind], lines)
+			G.Results(G.names[profile] .. " / " .. L[kind], lines, true)
 		else
 			C_Timer.After(0.01, Step)
 		end
